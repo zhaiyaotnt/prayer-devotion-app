@@ -15,6 +15,8 @@ Read `DESIGN.md`, `PRODUCT_CONTEXT.md`, `chapters/CHAPTER_06.md` and `PROFILE_EX
 
 Inspect the existing repository before choosing implementation details; avoid unnecessary dependencies and premature abstractions. Keep content configurable and personal data local. Never send notes to servers, analytics or AI. Do not invent scripture text, source quotations or licensing claims. Document unresolved content/licensing issues and test on mobile and desktop, including iOS installed PWA when available.
 
+Service worker updates: the app shell is served cache-first, so an installed PWA only picks up a new version when `sw.js` itself changes. The build stamps the current commit into `dist/sw.js` (`scripts/stamp-sw.mjs`, run as the last step of `npm run build`); never bypass the build script, and never hand-edit the version token in `public/sw.js`.
+
 ## Content integrity
 
 - Do not write invented prayers, sample responses, source quotations, or auxiliary questions into the app or chapter profiles. Keep only source-grounded content; label any app-authored guidance as editorial prompts, not historical quotations.
