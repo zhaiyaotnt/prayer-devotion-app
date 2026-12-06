@@ -10,6 +10,17 @@ export type Step = {
   choices?: { title: string; prompt: string }[];
 };
 
+export type FullExampleNote = { stepId: string; text: string };
+export type FullExample = {
+  id: string;
+  title: string;
+  scriptureRef: string;
+  sourceTag: '作者示范' | '原文案例＋编辑填空' | '编辑应用示例';
+  sourceNote: string;
+  originalText?: string;
+  notes: FullExampleNote[];
+};
+
 type Source = [chapter: number, anchor: string, label: string];
 export type Preset = { id: string; title: string; steps: Step[] };
 export type Profile = {
@@ -31,6 +42,7 @@ export type Profile = {
   sources: Source[];
   usage?: string;
   examples?: string[];
+  fullExamples?: FullExample[];
   steps: Step[];
   presets?: Preset[];
 };
@@ -85,6 +97,17 @@ export const profiles: Profile[] = [
     sources: [[6, 'luther-prayer-source', '路德《一种简单的祷告方法》'], [10, 'luther-meditation-source', '使心归向真理与四重回应']],
     usage: '先弄清经文的意思。四个回应可任选；可在触动之处停留，或直接祷告。',
     examples: ['马太福音 6:9 · 路德用「我们在天上的父」示范从群体的认识进入感谢、认罪与祈求。', '出埃及记 20:1–17 · 路德以十诫为预备祷告的熟悉经文。'],
+    fullExamples: [{
+      id: 'first-commandment', title: '第一诫 · 出埃及记 20:2–3', scriptureRef: '出埃及记 20:2–3',
+      sourceTag: '作者示范',
+      sourceNote: '路德《一种简单的祷告方法》（1535）第一诫完整示范的译述。路德提醒：若默想中圣灵开始在心里讲道，就放下次序安静聆听，不要为完成次序而打断它。',
+      notes: [
+        { stepId: 'instruction', text: '神期望并教导我，要在凡事上真诚信靠他；他极其迫切地要作我的神。我必须这样想他，否则就有失去永生的危险。我的心不可建立在别的事物上，不可信靠财富、名望、智慧、能力、虔诚，或任何别的东西。' },
+        { stepId: 'thanksgiving', text: '我为他无限的怜悯感谢他：他以父亲的方式来到我这里，未求、未请、未配得，就主动提出作我的神，照顾我，在一切需要时作我的安慰、守护者、帮助和力量。我们这些可怜的必死之人曾寻求许多神，若不是他亲自用我们自己的语言公开告诉我们他有意作我们的神，我们至今仍要继续寻求。我们在永恒里怎能感谢他够呢！' },
+        { stepId: 'confession', text: '我承认并认罪：我一生如此可耻地轻视了这样崇高的教导和这样宝贵的礼物，因无数次拜偶像而可怕地惹动他的怒气。我为此悔改，求他的恩典。' },
+        { stepId: 'prayer', text: '「我的神和主啊，求你藉你的恩典帮助我，每天更完全地学习和明白你的诫命，并以真诚的信靠遵行。保守我的心，使我不再忘恩负义，不再在地上或任何受造物中寻求别的神或别的安慰，而是真实、唯独地紧靠你，我独一的神。阿们。」' }
+      ]
+    }],
     steps: [
       { id: 'instruction', title: '教导', en: 'Instruction', prompt: '这段经文教导我什么？' },
       { id: 'thanksgiving', title: '感恩', en: 'Thanksgiving', prompt: '我可以因这段经文所显明的什么感谢神？' },
@@ -154,6 +177,16 @@ export const profiles: Profile[] = [
     layout: 'open', outline: 'cycle', scripture: 'required', sources: [[15, 'muller-source', '《Quiet Time》所转述的慕勒方法']],
     usage: '可在阅读、默想和回应之间往返，六问任选。',
     examples: ['从读到的榜样或命令进入默想，并就所领受的教导祷告。', '当经文让你更认识神或看到他的应许时，可停下来回应，再继续读经。'],
+    fullExamples: [{
+      id: 'matthew-5-3', title: '马太福音 5:3 · 虚心的人有福了', scriptureRef: '马太福音 5:3',
+      sourceTag: '原文案例＋编辑填空',
+      sourceNote: '慕勒 1841 年 5 月 7 日日记：清早默想新约、逐节寻求祝福，默想自然转为认罪、感恩、代求和祈求。六问出自《Quiet Time》小册子对慕勒方法的总结，经凯勒转述，不是慕勒原话清单。经文为编辑选配，用来示范流程。',
+      notes: [
+        { stepId: 'read', text: '先求主祝福他的话，然后慢慢读一节，搜索其中可得的祝福，为自己灵魂得食物，不是为讲道。' },
+        { stepId: 'meditate', text: '应许：天国是他们的——天国是赐给虚心之人的，不是赚来的。\n罪：应弃绝的罪，是自满和自恃：我习惯先自己定方案，再请神签字。\n认识神：神赐福虚心的人，他的国度向承认自己贫乏的人敞开。' },
+        { stepId: 'pray', text: '读到这里，我的默想自然转成了认罪和祈求——主啊，我承认我心里自满，求你让我虚心；谢谢你把天国赐给这样的人；也为一位同样骄傲自恃的朋友代求。然后再继续读下一节。' }
+      ]
+    }],
     steps: [
       { id: 'read', title: '读经', prompt: '从一段经文开始，留意其中使你停留的地方。' },
       { id: 'meditate', title: '默想（六问可选）', prompt: '反复思想所读的经文。', choices: [
@@ -211,6 +244,19 @@ export const profiles: Profile[] = [
     sources: [[12, 'praise-habit-source', '托马斯·克兰麦《公祷书》的集祷文结构']],
     usage: '用这五部分整理一项具体祈求。可以写下关键词，也可以直接祷告。',
     examples: ['原文案例 · 圣餐礼的洁净内心祷告，以神洞悉人心为根据，求圣灵洁净思想，使人更爱神并荣耀他。', '应用示例 · 雅各书 1:5，可用于求智慧以忠心行事。'],
+    fullExamples: [{
+      id: 'collect-for-purity', title: '圣餐礼洁净内心祷告', scriptureRef: '',
+      sourceTag: '作者示范',
+      sourceNote: '《公祷书》圣餐礼洁净内心祷告，克兰麦 1549 年英译，公有领域；中文为译述。五段式是集祷文常见结构，不是每篇原文祷文都逐字符合模板。',
+      originalText: 'Almighty God, unto whom all hearts be open, all desires known, and from whom no secrets are hid: cleanse the thoughts of our hearts by the inspiration of thy Holy Spirit, that we may perfectly love thee, and worthily magnify thy holy name; through Christ our Lord. Amen.',
+      notes: [
+        { stepId: 'address', text: '全能的神啊，' },
+        { stepId: 'doctrine', text: '在你面前，众人的心都是敞开的，一切的愿望你都知道，没有什么秘密能向你隐藏；' },
+        { stepId: 'petition', text: '求你藉圣灵的感动，洁净我们心中的意念；' },
+        { stepId: 'aspiration', text: '使我们能完全地爱你，配得上地颂扬你的圣名；' },
+        { stepId: 'mediator', text: '藉着我们的主基督。阿们。' }
+      ]
+    }],
     steps: [
       { id: 'address', title: '称呼', prompt: '向神说话。' },
       { id: 'doctrine', title: '真理', prompt: '思想与请求相关的神的性情。' },

@@ -5,7 +5,7 @@ import { chapters } from './chapter';
 import { esc } from './html';
 import { prayerDateLabel, isFrequency, isPrayer, mergePrayers, managePrayers, dailyPrayers, todayItems, toggleDay, type Prayer } from './prayers';
 let prayers: Prayer[] = [];
-import { methodTags, profiles, type Profile, type Preset, type Step } from './profiles';
+import { methodTags, profiles, type Profile, type Preset, type Step, type FullExample } from './profiles';
 
 type BibleBook = {name:string; chapters:string[][]};
 type PassagePoint = {book:number; chapter:number; verse:number};
@@ -16,6 +16,7 @@ let bibleLoadError='';
 const app = document.querySelector<HTMLDivElement>('#app')!;
 let view = 'home', chosenProfile: Profile|null = null, current: Session|null = null, journal: Session[] = [], storageError = '', pendingImport: {sessions: Session[]; favorites: string[]; prayers:Prayer[]}|null = null, focused = false;
 let backupOpen = false;
+let openExample: { profileId: string; exampleId: string } | null = null;
 let showLake = false;
 let endedSession: Session|null = null;
 let sessionReturn = 'practices';
@@ -204,6 +205,13 @@ function methodDetail() {
           {id: 'reflect', title: '自由停留与记录', prompt: '自由祷告、留白或写下笔记，随时保存草稿或结束本次灵修。'}
         ], false, 'h3')}
       </section>
+      ${p.fullExamples?.length ? `<section class="full-examples"><h2>完整示例</h2>
+        <p class="full-examples-intro">按方法模板填好的示例，看看这个方法用起来是什么样子。示例只展示一种可能，不是标准答案。</p>
+        ${p.fullExamples.map(ex => `<button class="example-card" data-example-open="${p.id}:${ex.id}">
+          <span class="example-card-main"><span class="example-card-title">${esc(ex.title)}</span><span class="example-card-source">${esc(ex.sourceTag)}</span></span>
+          <span class="example-card-go" aria-hidden="true">→</span>
+        </button>`).join('')}
+      </section>` : ''}
       ${p.examples?.length ? `<section class="profile-examples"><h2>参考经文与用法</h2>
         <ul>${p.examples.map(example => `<li>${esc(example)}</li>`).join('')}</ul></section>` : ''}
       <section class="method-background"><h2>方法背景</h2><p>${esc(p.background)}</p>${p.sources.length?`<div class="method-sources">${resourceButtons(p)}</div>`:''}</section>
@@ -438,7 +446,7 @@ function render() {
     : view === 'ended' ? endedPage() : chapterPage();
   app.innerHTML = `<div class="app-shell">${nav()}
     <main class="main ${view === 'session' && focused ? 'focus-mode' : ''}">${content}</main>
-    <nav class="mobile-nav">${navButtons()}</nav>${backupOpen ? backupModal() : ''}
+    <nav class="mobile-nav">${navButtons()}</nav>${backupOpen ? backupModal() : ''}${openExample ? exampleModal() : ''}
   </div>`;
   void syncWakeLock();
 }
@@ -474,6 +482,31 @@ async function start(profile: Profile, preset?: Preset) {
   };
   view = 'session';
   sessionDirty = true;
+  await persist();
+  render();
+  window.scrollTo(0, 0);
+}
+
+async function startFromExample(profile: Profile, example: FullExample) {
+  const range = parseReference(example.scriptureRef);
+  const now = stamp();
+  chosenProfile = profile;
+  focused = false;
+  sessionReturn = view;
+  const notes = Object.create(null) as Record<string, string>;
+  for (const note of example.notes) notes[note.stepId] = note.text;
+  current = {
+    id: uid(), createdAt: now, updatedAt: now, title: '',
+    profileId: profile.id, profileTitle: profile.title, profileVersion: profile.version,
+    profileDescription: profile.description, profileUsage: profile.usage,
+    showAllPrompts: !!profile.showAllPrompts, profileLayout: profile.layout,
+    scriptureRequirement: profile.scripture, scripture: example.scriptureRef,
+    passageRange: range, passageText: passageText(range),
+    notes, status: 'draft', promptSnapshot: profile.steps.map(step => structuredClone(step)),
+  };
+  view = 'session';
+  sessionDirty = true;
+  openExample = null;
   await persist();
   render();
   window.scrollTo(0, 0);
@@ -572,6 +605,40 @@ function backupModal() {
     </div>` : ''}
     <div class="storage-note">清除浏览器数据可能删除笔记。${storageError ? `<p role="alert">${esc(storageError)}</p>` : ''}</div>
     <button class="text-button danger" data-action="delete-all">删除此设备上的全部笔记</button>
+  </section></div>`;
+}
+
+function exampleModal() {
+  const opened = openExample;
+  if (!opened) return '';
+  const p = profiles.find(item => item.id === opened.profileId);
+  const ex = p?.fullExamples?.find(item => item.id === opened.exampleId);
+  if (!p || !ex) return '';
+  const range = ex.scriptureRef ? parseReference(ex.scriptureRef) : undefined;
+  const scripture = range ? passageText(range) : '';
+  const steps = ex.notes.map((note, index) => {
+    const step = p.steps.find(s => s.id === note.stepId);
+    const lines = note.text.split('\n').map(line => {
+      const mark = line.indexOf('：');
+      return mark > 0 ? `<p><b>${esc(line.slice(0, mark))}</b>${esc(line.slice(mark))}</p>` : `<p>${esc(line)}</p>`;
+    }).join('');
+    return `<li class="example-step"><span class="example-step-num" aria-hidden="true">${index + 1}</span><div class="example-step-main"><h3>${esc(step?.title ?? note.stepId)}</h3>${lines}</div></li>`;
+  }).join('');
+  return `<div class="scrim"><section class="modal example-modal" role="dialog" aria-modal="true" aria-labelledby="example-title">
+    <button class="modal-close" data-action="close-example" aria-label="关闭">×</button>
+    <div class="example-body">
+      <div class="eyebrow">完整示例 · 仅供参考</div>
+      <h2 id="example-title">${esc(ex.title)}</h2>
+      <p class="example-source"><span class="example-tag ${ex.sourceTag === '作者示范' ? 'tag-author' : 'tag-editorial'}">${esc(ex.sourceTag)}</span>${esc(ex.sourceNote)}</p>
+      ${scripture ? `<blockquote class="example-scripture">${quoteMarkup(range, scripture)}<cite>${esc(ex.scriptureRef)}</cite></blockquote>` : ''}
+      ${ex.originalText ? `<details class="example-original"><summary>原文（1549）</summary><p>${esc(ex.originalText)}</p></details>` : ''}
+      <ol class="example-steps">${steps}</ol>
+      <p class="example-note">示例只展示一种可能，不是标准答案；开始操练后可以自由修改。</p>
+    </div>
+    <div class="example-actions">
+      <button class="dark-button" data-example-start="${p.id}:${ex.id}">用这个示例开始操练 →</button>
+      <button class="text-button" data-action="close-example">关闭</button>
+    </div>
   </section></div>`;
 }
 
@@ -816,7 +883,7 @@ async function handleClick(el: HTMLElement) {
     return;
   }
   const { action, profile, preset, view: nextView, open, bookOpen, methodOpen,
-    resourceChapter, resourceAnchor, chapter, methodTag, journalPanel: panel, favorite, delete: deleteId, more, calendar, calendarDay: day, prayerDate, filterKind, filterValue } = el.dataset;
+    resourceChapter, resourceAnchor, chapter, methodTag, journalPanel: panel, favorite, delete: deleteId, more, calendar, calendarDay: day, prayerDate, filterKind, filterValue, exampleOpen, exampleStart } = el.dataset;
   if (prayerDate) { prayerDay = prayerDate; render(); return; }
   if (more) {openDeleteId=openDeleteId===more?null:more;render();return;}
   if (calendar) { if(calendar==='today'){const now=new Date();calendarYear=now.getFullYear();calendarMonth=now.getMonth();calendarDay=localDate(now.toISOString());}else{const next=new Date(calendarYear,calendarMonth+(calendar==='next'?1:-1),1);calendarYear=next.getFullYear();calendarMonth=next.getMonth();calendarDay=`${calendarYear}-${String(calendarMonth+1).padStart(2,'0')}-01`;}render();return; }
@@ -838,6 +905,22 @@ async function handleClick(el: HTMLElement) {
     const definition = profiles.find(p => p.id === profile);
     const selectedPreset = definition?.presets?.find(p => p.id === preset);
     if (definition && (!definition.presets || selectedPreset) && await persist()) await start(definition, selectedPreset);
+  }
+  if (exampleOpen) {
+    const [profileId, exampleId] = exampleOpen.split(':');
+    const definition = profiles.find(p => p.id === profileId);
+    if (definition?.fullExamples?.some(e => e.id === exampleId)) {
+      openExample = { profileId, exampleId };
+      render();
+    }
+    return;
+  }
+  if (exampleStart) {
+    const [profileId, exampleId] = exampleStart.split(':');
+    const definition = profiles.find(p => p.id === profileId);
+    const example = definition?.fullExamples?.find(e => e.id === exampleId);
+    if (definition && example && await persist()) await startFromExample(definition, example);
+    return;
   }
   if (panel === 'notes' || panel === 'prayers') {
     journalPanel = panel;
@@ -935,6 +1018,10 @@ async function handleClick(el: HTMLElement) {
     case 'close-modal':
       backupOpen = false;
       pendingImport = null;
+      render();
+      break;
+    case 'close-example':
+      openExample = null;
       render();
       break;
     case 'toggle-theme':
