@@ -1,5 +1,26 @@
 # Session Handoff
 
+## 最新发布 · 昼夜书页 Logo 已上线
+
+- `main` 提交 `a10d586` 已推送；[Pages 工作流](https://github.com/zhaiyaotnt/prayer-devotion-app/actions/runs/47625615282) 构建与部署成功。发布范围仅限 Logo，出版社封面继续保留在本地，未部署。
+- 本地 `npm run build` 通过；浏览器打开 https://zhaiyaotnt.github.io/prayer-devotion-app/images/day-night-512.png 确认为 512×512 图片。未实测手机主屏幕；下一步可在手机上核对安装后的图标。
+
+## 最新交接 · 昼夜与书页图标（本地，未部署）
+
+- 已将新图标接入桌面侧栏、favicon、Apple touch icon 和 PWA manifest，更新离线缓存。母图为 `generated/day-night-book.png`。
+- Node 26 `npm run build`、`git diff --check` 通过，核对构建产物 48、180、192、512 四种 PNG 尺寸；无自动测试命令。
+- 复用 `vite --host 127.0.0.1 --port 5182 --strictPort`，浏览器可打开 http://127.0.0.1:5182/images/day-night-512.png ；截图未能渲染，未目视确认桌面侧栏或实测手机与 iOS 安装图标。下一步确认小尺寸识别度。
+
+## 最新交接 · 《祷告》英文版封面（本地，尚未发布）
+
+- 以 [Penguin Random House 的 ISBN 9780525954149 封面](https://images.penguinrandomhouse.com/cover/9780525954149) 替换资源卡片上的模拟封面；图片在本地提供，并加入 PWA 预缓存。未确认封面再分发许可，公开发布前需核对。
+- Node 26 `npm run build` 和 `git diff --check` 通过，产物 JPEG 与源文件一致。未配置自动测试。复用 `vite --host 127.0.0.1 --port 5182 --strictPort`，在 http://127.0.0.1:5182/ 打开灵修资源并确认本地图片地址可显示 298×450 JPEG。截图工具未能渲染，未目视验证卡片、手机或 iOS PWA。
+
+## 最新发布 · GitHub Pages 已上线
+
+- GitHub CLI 授权成功，`main` 已推送至 `97b5969`（含功能提交 `f40f582`）；手动触发的 [Pages 工作流](https://github.com/zhaiyaotnt/prayer-devotion-app/actions/runs/47624974236) 构建、部署均成功。
+- 在 https://zhaiyaotnt.github.io/prayer-devotion-app/ 确认笔记页只有「灵修笔记」「祷告事项」，并点击了《祷告》目录入口。新增五章已核对构建产物，未逐章检查线上正文；未测试手机或已安装 PWA。
+
 ## 最新交接 · 笔记双标签与《祷告》全十五章
 
 - 笔记页仅保留「灵修笔记」「祷告事项」，没有删除既有收藏。纳入用户提供的第 01–05 章，沿用按章号排序、只展示伴读部分的资源目录。
