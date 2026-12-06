@@ -79,19 +79,23 @@ function calendar(){
     count[session.status]++;
     counts.set(key, count);
   }
-  const prayerDays = new Set(prayers.flatMap(p => p.days));
   const cells = Array.from({length: days}, (_, i) => {
     const day = localDate(new Date(calendarYear, calendarMonth, i + 1).toISOString());
     const count = counts.get(day);
-    const prayed = prayerDays.has(day);
-    const label = count ? `已完成 ${count.saved} 段，未完成 ${count.draft} 段` : '无记录';
-    return `<button data-calendar-day="${day}" class="${day === calendarDay ? 'selected' : ''} ${day === localDate(stamp()) ? 'today' : ''}" aria-label="${day}，${label}${prayed ? '，有祷告记录' : ''}，查看当天笔记">
-      ${i + 1}<span class="day-marks" aria-hidden="true">${count?.saved ? '<i class="saved"></i>' : ''}${count?.draft ? '<i class="draft"></i>' : ''}${prayed ? '<i class="prayed"></i>' : ''}</span></button>`;
+    const devotionMark = count?.saved ? '<i class="saved"></i>' : count?.draft ? '<i class="draft"></i>' : '';
+    const due = todayItems(prayers, day);
+    const done = due.filter(p => p.days.includes(day));
+    const prayedBefore = prayers.some(p => p.days.includes(day));
+    const prayerMark = due.length ? (done.length === due.length ? '<i class="prayed"></i>' : '<i class="prayed-draft"></i>') : prayedBefore ? '<i class="prayed"></i>' : '';
+    const devotionLabel = count?.saved ? `灵修已完成 ${count.saved} 段` : count?.draft ? `灵修未完成 ${count.draft} 段` : '灵修无记录';
+    const prayerLabel = due.length ? (done.length === due.length ? '祷告已完成' : `祷告未完成 ${done.length}/${due.length}`) : prayedBefore ? '祷告已完成' : '祷告无事项';
+    return `<button data-calendar-day="${day}" class="${day === calendarDay ? 'selected' : ''} ${day === localDate(stamp()) ? 'today' : ''}" aria-label="${day}，${devotionLabel}，${prayerLabel}，查看当天笔记">
+      ${i + 1}<span class="day-marks" aria-hidden="true">${devotionMark}${prayerMark}</span></button>`;
   });
   return `<section class="calendar-panel"><div class="calendar-head"><h2>灵修日历</h2><div><button data-calendar="prev" aria-label="上个月">‹</button><strong>${calendarYear}年${calendarMonth+1}月</strong><button data-calendar="next" aria-label="下个月">›</button></div></div>
     <div class="calendar-weekdays">${['一','二','三','四','五','六','日'].map(x=>`<span>${x}</span>`).join('')}</div>
     <div class="calendar-grid">${Array(offset).fill('<span></span>').join('')}${cells.join('')}</div>
-    <div class="calendar-footer"><span><i class="legend-dot saved"></i> 已完成　<i class="legend-dot draft"></i> 未完成　<i class="legend-dot prayed"></i> 已祷告</span><button class="calendar-today" data-calendar="today">回到今天</button></div>
+    <div class="calendar-footer"><span><i class="legend-dot saved"></i> 灵修完成　<i class="legend-dot draft"></i> 灵修未完成　<i class="legend-dot prayed"></i> 祷告完成　<i class="legend-dot prayed-draft"></i> 祷告未完成</span><button class="calendar-today" data-calendar="today">回到今天</button></div>
     </section>`;
 }
 function home() {
@@ -401,7 +405,6 @@ function chapterPage() {
   return `<div class="method-detail-top"><button class="back-link" data-book-open="keller-prayer">← 《祷告》目录</button></div>
     ${header(`灵修资源 · 第${chapter.number}章`, esc(chapter.title), esc(chapter.subtitle))}
     ${methodReturn ? `<div class="chapter-return"><button class="outline-button" data-action="return-from-resource">← 返回原方法</button></div>` : ''}
-    ${chapter.sections.length ? `<nav class="chapter-nav" aria-label="本章小节">${chapter.sections.map(s => `<a href="#${s.id}">${esc(s.label)}</a>`).join('')}</nav>` : ''}
     ${chapter.content}`;
 }
 
