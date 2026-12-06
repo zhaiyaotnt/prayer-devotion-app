@@ -390,7 +390,13 @@ body,.rail{background:#f7f5ef}.main{max-width:1380px}.page-head h1{font-size:34p
 
 .home-hero { background:linear-gradient(90deg,rgba(39,30,39,.91),rgba(39,30,39,.66) 44%,rgba(39,30,39,.1)),url('/images/desk.jpg') center / cover #493b53; }
 .home-hero .hero-copy { box-sizing:border-box; width:50%; max-width:32rem; margin-inline:0 auto; text-align:left; }
-.home-start .entry-hint { margin:10px 0 0; font-size:.875rem; line-height:1.5; color:#625d68; }
+.routine-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 16px; }
+.routine-entry { display:flex; align-items:center; gap:.75rem; min-width:0; min-height:48px; padding:.65rem 1rem; background:transparent; border:1px solid var(--line); border-radius:10px; color:var(--accent); font:inherit; text-align:left; }
+.routine-entry.primary { background:var(--accent-wash); border-color:transparent; font-weight:600; }
+.routine-entry small { flex:1; min-width:0; text-align:right; overflow-wrap:anywhere; color:var(--muted); font-weight:400; }
+.routine-arrow { margin-inline-start:auto; }
+.routine-entry:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+@media(max-width:600px){ .routine-list { grid-template-columns:minmax(0,1fr); } }
 @media(max-width:600px){ .home-hero .hero-copy { padding:14px 0 14px 16px; } .home-verse { font-size:clamp(1rem,4.5vw,1.25rem); } }
 img.resource-cover { display:block; height:auto; padding:0; background:none; }
 .book-catalog::before { content:''; display:block; height:clamp(86px,12vw,145px); border-radius:14px; margin-bottom:18px; background:url('/images/shelves.jpg') center / cover; }
@@ -410,4 +416,46 @@ img.resource-cover { display:block; height:auto; padding:0; background:none; }
 .prayer-row { padding:.75rem 0; border-bottom:1px solid var(--line); }
 .prayer-row > div { align-items:center; justify-content:space-between; }
 .prayer-row strong { overflow-wrap:anywhere; }
-.prayer-row [aria-pressed=true] { background:#eee9f0; }
+.prayer-checklist { list-style:none; padding:0; margin:0 0 .75rem; }
+.prayer-checklist li + li { border-top:1px solid var(--line); }
+.prayer-check { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:.75rem; width:100%; min-height:48px; padding:.75rem .25rem; text-align:left; color:var(--ink); background:none; border:0; font:inherit; }
+.prayer-check .check-box { display:grid; place-items:center; width:1.25rem; height:1.25rem; border:1px solid var(--muted); border-radius:.3rem; }
+.prayer-check .check-title { overflow-wrap:anywhere; }
+.prayer-check small, .prayer-check[aria-checked=true] .check-title { color:var(--muted); }
+.prayer-check[aria-checked=true] .check-box { background:var(--ink); color:white; }
+.prayer-check[aria-checked=true] .check-title { text-decoration:line-through; }
+@media (max-width:600px) { .prayer-form label { width:100%; min-width:0; } }
+
+/* Daily prayer: a calm, focused checklist with visible history and progress. */
+.prayer-day-card,.prayer-history,.prayer-manager{max-width:900px;margin:0 auto 2rem}
+.prayer-day-card{padding:clamp(1.1rem,3vw,2rem);border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,#fffefa,#f3f0e8);box-shadow:0 12px 34px #39283d0a}
+.prayer-day-top{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem}
+.prayer-overline,.prayer-section-heading>div>span{font:10px var(--mono);letter-spacing:.14em;color:#8c7860}
+.prayer-day-top h2,.prayer-manager-intro h2{font:500 clamp(1.4rem,3vw,2rem)/1.35 var(--serif);color:var(--accent);margin:.4rem 0}
+.prayer-day-top p,.prayer-manager-intro p{margin:.35rem 0 0;color:var(--muted);font-size:.9rem;line-height:1.7}
+.prayer-date-picker{display:grid;gap:.35rem;color:var(--muted);font-size:.75rem;white-space:nowrap}
+.prayer-date-picker input{border:1px solid var(--line);border-radius:9px;padding:.65rem;background:#fffefa;color:var(--ink);font:inherit}
+.prayer-progress{display:grid;grid-template-columns:auto minmax(90px,1fr);align-items:center;gap:1rem;padding:1.15rem 0 .5rem;color:var(--muted);font-size:.8rem}
+.prayer-progress b{color:var(--accent);font:500 1.15rem var(--serif)}
+.prayer-progress>div{height:5px;border-radius:9px;background:#e8e3d9;overflow:hidden}.prayer-progress i{display:block;height:100%;border-radius:9px;background:#8a7956;transition:width .2s}
+.prayer-day-card .prayer-list{margin:.6rem 0 0}
+.prayer-checklist{margin:0!important}
+.prayer-checklist li+li{position:relative;border-top:0}
+.prayer-checklist li+li::before{content:"";position:absolute;top:0;left:2.6rem;right:.2rem;border-top:1px solid #e9e5dc}
+.prayer-check{position:relative;display:grid;grid-template-columns:1.25rem minmax(0,1fr) auto;align-items:center;gap:.75rem;width:100%;min-height:50px;padding:.4rem .2rem;text-align:left;color:var(--ink);background:none;border:0;font:inherit;cursor:pointer}
+.prayer-check input{position:absolute;width:1.35rem;height:1.35rem;margin:0;opacity:0;cursor:pointer}
+.prayer-check input:focus-visible+.check-box{outline:2px solid #ad925d;outline-offset:3px}
+.prayer-check .check-box{width:1.2rem;height:1.2rem;border-radius:.3rem;border-color:#b9b2a5;color:white}
+.prayer-check input:checked+.check-box{background:#667b67;border-color:#667b67}
+.check-copy{min-width:0}.prayer-check .check-title{font-size:.94rem;line-height:1.4;color:var(--ink);overflow-wrap:anywhere}
+.prayer-check input:checked~.check-copy .check-title{color:#85817b}
+.check-state{font-size:.72rem;color:#8e8060;opacity:0;transition:opacity .15s}.prayer-check:hover .check-state,.prayer-check input:checked~.check-state{opacity:1}
+.prayer-add{border-top:1px solid #e9e5dc;margin-top:.75rem;padding-top:.75rem}.prayer-add summary{display:flex;align-items:center;gap:.55rem;color:#716750;font-size:.84rem;list-style:none}.prayer-add summary::-webkit-details-marker{display:none}.prayer-add summary span{display:grid;place-items:center;width:1.45rem;height:1.45rem;border:1px solid #d8d0c1;border-radius:50%;font-size:1rem}
+.prayer-add .prayer-form{padding:.8rem 0 .2rem;align-items:end}.prayer-add .prayer-form label:first-child{flex:1 1 220px}.prayer-add .prayer-form label{font-size:.78rem;color:var(--muted)}.prayer-add .prayer-form input,.prayer-add .prayer-form select{border-radius:9px;background:#fffefa}
+.prayer-history{padding:0 .2rem}.prayer-section-heading{display:flex;align-items:end;justify-content:space-between;margin-bottom:.65rem}.prayer-section-heading h2{font:500 1.2rem var(--serif);color:var(--accent);margin:.25rem 0 0}.prayer-section-heading>small{font-size:.75rem;color:var(--muted)}
+.prayer-history-list{border-top:1px solid var(--line)}.prayer-history-row{width:100%;display:grid;grid-template-columns:8rem 1fr auto;align-items:center;gap:.8rem;padding:.9rem .35rem;text-align:left;background:none;border:0;border-bottom:1px solid var(--line)}.prayer-history-row time{font-size:.85rem;color:var(--ink)}.prayer-history-row span{font-size:.8rem;color:var(--muted)}.prayer-history-row b{color:#9b8d70;font-weight:400}.prayer-history-row:hover{background:#f3f0e8}
+.prayer-manage-link{max-width:900px;margin:2rem auto;display:flex;justify-content:space-between;align-items:center;gap:1rem;border-top:1px solid var(--line);padding-top:1rem;color:var(--muted);font-size:.82rem}.prayer-manage-link .outline-button{border-radius:999px;padding:.7rem 1rem}
+.prayer-empty{padding:1.2rem .2rem;color:var(--muted);font-size:.88rem}
+.prayer-manager-intro{margin:1.3rem 0 2rem;padding:1.5rem;border-radius:16px;background:#eee9f0}.prayer-manager-stats{display:flex;gap:1.5rem;margin-top:1.2rem;color:var(--muted);font-size:.78rem}.prayer-manager-stats span{display:flex;align-items:baseline;gap:.4rem}.prayer-manager-stats b{font:500 1.35rem var(--serif);color:var(--accent)}
+.prayer-manager>section>h3{font:500 1rem var(--serif);color:var(--accent);margin:1.5rem 0 .35rem}.prayer-row{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:1rem .25rem}.prayer-row-main{display:grid;gap:.3rem;min-width:0}.prayer-row-main strong{font:500 1rem var(--serif);color:var(--ink)}.prayer-row-main small{font-size:.76rem;color:var(--muted)}.prayer-row details{flex:none}.prayer-row details summary{font-size:.78rem;color:#74694e}.prayer-row details[open]{position:relative}.prayer-row details[open] .prayer-form{padding:.6rem 0}.prayer-archive{margin-top:2rem;border-top:1px solid var(--line)}.prayer-archive>summary{list-style:none;display:flex;justify-content:space-between;padding:1rem .2rem;color:var(--muted);font-size:.86rem}.prayer-archive>summary::-webkit-details-marker{display:none}.prayer-archive>summary span{color:#9a8c70}
+@media(max-width:600px){.prayer-day-card{border-radius:14px}.prayer-day-top{display:grid}.prayer-date-picker{grid-template-columns:auto 1fr;align-items:center}.prayer-date-picker input{justify-self:end;max-width:175px}.prayer-progress{gap:.65rem}.prayer-check{gap:.65rem}.check-state{font-size:.65rem}.prayer-history-row{grid-template-columns:6.5rem 1fr auto}.prayer-manage-link{align-items:flex-start;flex-direction:column}.prayer-row{align-items:flex-start}.prayer-manager-intro{padding:1.15rem}}

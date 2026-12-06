@@ -3,14 +3,14 @@ import './style.css';
 import './reading.css';
 import { chapters } from './chapter';
 import { esc } from './html';
-import { isFrequency, isPrayer, mergePrayers, prayerList, type Prayer } from './prayers';
+import { prayerDateLabel, isFrequency, isPrayer, mergePrayers, managePrayers, dailyPrayers, todayItems, toggleDay, type Prayer } from './prayers';
 let prayers: Prayer[] = [];
 import { methodTags, profiles, type Profile, type Preset, type Step } from './profiles';
 
 type BibleBook = {name:string; chapters:string[][]};
 type PassagePoint = {book:number; chapter:number; verse:number};
 type PassageRange = {start?:PassagePoint; end?:PassagePoint};
-type Session = { id: string; passageRange?:PassageRange; showAllPrompts?:boolean; createdAt: string; updatedAt: string; title: string; profileId: string; profileTitle: string; profileVersion: number; profileLayout: 'ordered'|'open'|'free'; scriptureRequirement: 'required'|'optional'; scripture: string; passageText: string; notes: Record<string,string>; status: 'draft'|'saved'; promptSnapshot: Step[]; originalId?: string; presetId?: string; presetTitle?: string; profileDescription?: string; profileUsage?: string; manualScripture?: boolean };
+type Session = { id: string; passageRange?:PassageRange; showAllPrompts?:boolean; createdAt: string; completedAt?:string; updatedAt: string; title: string; profileId: string; profileTitle: string; profileVersion: number; profileLayout: 'ordered'|'open'|'free'; scriptureRequirement: 'required'|'optional'; scripture: string; passageText: string; notes: Record<string,string>; status: 'draft'|'saved'; promptSnapshot: Step[]; originalId?: string; presetId?: string; presetTitle?: string; profileDescription?: string; profileUsage?: string; manualScripture?: boolean };
 let bibleBooks:BibleBook[]=[];
 let bibleLoadError='';
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -24,6 +24,9 @@ let pendingSave: Promise<boolean>|undefined;
 let favorites = new Set<string>();
 const selectedMethodTags = new Set<string>();
 const journalFilters = { profile: '', date: '' };
+let prayerReturn: 'journal' | 'today-prayer' = 'journal';
+let prayerDay = '';
+let prayerSaving = false;
 let journalPanel: 'notes' | 'prayers' = 'notes';
 let openDeleteId: string|null = null;
 let lastChapter: number|undefined;
@@ -42,8 +45,8 @@ async function load(){try{await refreshJournal();favorites=await readFavorites()
 const stamp=()=>new Date().toISOString();
 const iconPaths: Record<string,string> = {home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',library:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',practices:'<path d="M12 2v20M2 12h20M5 5l14 14M19 5 5 19"/>',journal:'<path d="M8 3H5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2h-3"/><path d="M8 3h8v4H8zM8 12h8M8 16h8"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'};
 function icon(name:string){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[name]}</svg>`;}
-const sections = [['home','今日灵修'],['library','灵修资源'],['practices','灵修方法'],['journal','灵修笔记']];
-function navButtons(){const active=view.startsWith('chapter-')||view.startsWith('book-')?'library':view.startsWith('method-')?'practices':['session','ended'].includes(view)?'journal':view;return sections.map(([id,label])=>`<button class="nav-item ${id===active?'on':''}" data-view="${id}"><span class="nav-glyph">${icon(id)}</span>${label}</button>`).join('');}
+const sections = [['home','今日'],['library','资源'],['practices','方法'],['journal','笔记']];
+function navButtons(){const active=view==='prayer-management'?(prayerReturn==='journal'?'journal':'home'):view==='today-prayer'?'home':view.startsWith('chapter-')||view.startsWith('book-')?'library':view.startsWith('method-')?'practices':['session','ended'].includes(view)?'journal':view;return sections.map(([id,label])=>`<button class="nav-item ${id===active?'on':''}" data-view="${id}"><span class="nav-glyph">${icon(id)}</span>${label}</button>`).join('');}
 function nav(){return `<aside class="rail"><button class="brand" data-view="home"><img class="brand-mark" src="./images/day-night-192.png" width="36" height="36" alt=""><span>昼夜思想<small>我的灵修指引</small></span></button><nav>${navButtons()}</nav><div class="rail-bottom"><div class="privacy"><span class="lock">⌑</span><div><b>只保存在此设备</b><small>操练记录不会上传或同步</small></div></div></div></aside>`;}
 function header(kicker:string,title:string,sub='',action=''){return `<div class="page-head"><div><div class="eyebrow">${kicker}</div><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div>${action ? `<button class="round-action" aria-label="备份与恢复" data-action="backup">${action}</button>` : ''}</div>`}
 function sessionPreview(s:Session){return Object.values(s.notes).find(note=>note.trim())?.trim().slice(0,78) || '';}
@@ -72,6 +75,14 @@ function calendar(){
 }
 function home() {
   const draft = journal.find(s => s.status === 'draft');
+  const day = localDate(stamp());
+  const done = journal.some(s => s.status === 'saved' && localDate(s.completedAt ?? s.createdAt) === day);
+  const devotionAction = draft ? `data-open="${esc(draft.id)}"` : 'data-action="choose" data-reset-method-tags';
+  const entry = (action:string, title:string, detail:string, primary:boolean) => `<button class="routine-entry${primary ? ' primary' : ''}" ${action}><span>${title}</span>${detail ? `<small>${esc(detail)}</small>` : ''}<span class="routine-arrow" aria-hidden="true">→</span></button>`;
+  const devotion = entry(devotionAction, draft ? '继续灵修' : '开始灵修', draft ? draft.profileTitle : done ? '今日灵修已完成' : '', !done);
+  const prayerCount = todayItems(prayers, day).length;
+  const prayerDone = todayItems(prayers, day).filter(p=>p.days.includes(day)).length;
+  const prayer = entry('data-view="today-prayer"', prayerDone ? `继续祷告 · ${prayerDone}/${prayerCount}` : '开始祷告', prayerCount ? `${prayerCount} 项祷告事项` : '', done && prayerDone > 0);
   const savedMethods = profiles.filter(p => favorites.has(p.id));
   const lastRead = chapters.find(chapter => chapter.number === lastChapter);
   const date = new Intl.DateTimeFormat('zh-CN', {month: 'long', day: 'numeric', weekday: 'long'}).format(new Date());
@@ -82,13 +93,8 @@ function home() {
     </div></div>
     <div class="home-paths">
       <section class="home-start">
-        <h2>今日灵修</h2>
-        <div class="home-actions">
-          ${draft ? `<button class="dark-button" data-open="${esc(draft.id)}">继续完成灵修 · ${esc(draft.profileTitle)}</button>
-            <button class="outline-button" data-action="choose" data-reset-method-tags>全部方法</button>`
-            : '<button class="dark-button" data-action="choose" data-reset-method-tags>开始新的灵修</button>'}
-        </div>
-        <p class="entry-hint">${draft ? `上次编辑：${new Intl.DateTimeFormat('zh-CN',{dateStyle:'medium',timeStyle:'short'}).format(new Date(draft.updatedAt))}` : '先选择一种灵修方法。'}</p>
+        <h2>今日安排</h2>
+        <div class="routine-list">${done ? prayer + devotion : devotion + prayer}</div>
       </section>
     </div>
     ${calendar()}
@@ -220,13 +226,13 @@ function localDate(stamp: string) {
 }
 
 function journalPage() {
-  const heading = `${header('个人记录', '灵修笔记')}
-    <img class="editorial-banner" src="./images/notebook.jpg" alt="">
+  const heading = `${header('个人记录', journalPanel === 'notes' ? '灵修笔记' : '祷告清单')}
+    ${journalPanel === 'notes' ? '<img class="editorial-banner" src="./images/notebook.jpg" alt="">' : ''}
     <nav class="journal-sections" aria-label="个人资料">
       <button data-journal-panel="notes" aria-pressed="${journalPanel === 'notes'}">灵修笔记</button>
-      <button data-journal-panel="prayers" aria-pressed="${journalPanel === 'prayers'}">祷告事项</button>
+      <button data-journal-panel="prayers" aria-pressed="${journalPanel === 'prayers'}">祷告清单</button>
     </nav>`;
-  if (journalPanel === 'prayers') return heading + prayerList(prayers, localDate(stamp()), true);
+  if (journalPanel === 'prayers') return heading + '<h2>今日清单</h2>' + dailyPrayers(prayers, localDate(stamp()));
   const labels = new Map(profiles.map(p => [p.id, p.title]));
   for (const s of journal) if (!labels.has(s.profileId)) labels.set(s.profileId, s.profileTitle);
   const matching = journal.filter(s =>
@@ -356,7 +362,6 @@ function sessionPage() {
       </div>
     </article>`).join('')}
   </section>`}
-  <details class="session-prayers"><summary>祷告事项 · 可选</summary>${prayerList(prayers, localDate(stamp()), false)}</details>
   <section class="prayer-notes"><div class="section-label">更多灵修笔记 <span>可选</span></div>
     <textarea class="text-area free-area" data-note="reflection" aria-label="更多灵修笔记">${esc(notes.reflection || '')}</textarea>
   </section>
@@ -383,14 +388,18 @@ function endedPage() {
       ${endedSession.presetTitle ? `<p>${esc(endedSession.presetTitle)}</p>` : ''}
       <p>记录已保存在此设备。</p>
       <div class="method-actions">
-        <button class="dark-button" data-open="${esc(endedSession.id)}">查看记录 →</button>
-        <button class="outline-button" data-action="choose">开始新的操练</button>
+        <button class="dark-button" data-view="today-prayer">接着祷告 →</button>
+        <button class="outline-button" data-open="${esc(endedSession.id)}">查看记录</button>
+        <button class="text-button" data-view="home">返回今日</button>
       </div>
     </section>`;
 }
 
 function render() {
+  const day = localDate(stamp());
   const content = view === 'home' ? home()
+    : view === 'prayer-management' ? header('祷告事项', '全部祷告事项') + managePrayers(prayers, day)
+    : view === 'today-prayer' ? header('每日操练', '祷告') + dailyPrayers(prayers, prayerDay || day)
     : view === 'settings' ? `${header('本机设置','设置')}<section class="settings-page"><h2>数据与备份</h2><p>灵修笔记只保存在此设备。请定期导出备份。</p><button class="dark-button" data-action="backup">备份与恢复 →</button></section>`
     : view === 'library' ? library()
     : view.startsWith('book-') ? bookDetail()
@@ -406,8 +415,10 @@ function render() {
 }
 
 function navigate(destination: string, returnTo: MethodReturn|null = null) {
+  if (destination === 'prayer-management') prayerReturn = view === 'today-prayer' ? view : 'journal';
+  if (destination === 'journal') journalPanel = view === 'prayer-management' && prayerReturn === 'journal' ? 'prayers' : 'notes';
   view = destination;
-  if (view === 'journal') journalPanel = 'notes';
+  if (destination === 'today-prayer' && !prayerDay) prayerDay = localDate(stamp());
   methodReturn = returnTo;
   current = null;
   chosenProfile = null;
@@ -534,6 +545,7 @@ function isValidSession(value: unknown): value is Session {
   const s = value as Partial<Session>;
   return typeof s.id === 'string' && !!s.id
     && typeof s.createdAt === 'string' && Number.isFinite(Date.parse(s.createdAt))
+    && (s.completedAt === undefined || (typeof s.completedAt === 'string' && Number.isFinite(Date.parse(s.completedAt))))
     && typeof s.updatedAt === 'string' && Number.isFinite(Date.parse(s.updatedAt))
     && typeof s.title === 'string' && typeof s.profileId === 'string' && typeof s.profileTitle === 'string'
     && typeof s.profileVersion === 'number' && Number.isFinite(s.profileVersion)
@@ -695,8 +707,10 @@ async function finishSession() {
   const s = current;
   const previousStatus = s.status;
   s.status = 'saved';
+  if (previousStatus === 'draft') s.completedAt = stamp();
   sessionDirty = true;
   if (!(await persist())) {
+    if (previousStatus === 'draft') delete s.completedAt;
     s.status = previousStatus;
     sessionDirty = true;
     return;
@@ -723,10 +737,12 @@ app.addEventListener('submit', async event => {
   if (busy) return;
   const data = new FormData(form), title = String(data.get('title') ?? '').trim(), frequency = data.get('frequency');
   if (!title || !isFrequency(frequency)) { alert('请输入事项名称并选择频率。'); return; }
+  const until = String(data.get('until') ?? '') || undefined;
+  if (frequency === '近期' && !until) { alert('请为近期事项选择截止日。'); return; }
   const id = form.dataset.prayerForm;
   busy = true;
   try {
-    await updatePrayers(items => id ? items.map(p => p.id === id ? {...p, title, frequency} : p) : [...items, {id:uid(),title,frequency,days:[],archived:false}]);
+    await updatePrayers(items => id ? items.map(p => p.id === id ? {...p, title, frequency, until} : p) : [...items, {id:uid(),title,frequency,until,days:[],archived:false}]);
     render();
   } catch { alert('事项未保存，请检查本机存储后再试。'); } finally { busy = false; }
 });
@@ -735,19 +751,19 @@ async function handleClick(el: HTMLElement) {
   const {prayerMark, prayerArchive, prayerDelete} = el.dataset;
   if (prayerMark || prayerArchive || prayerDelete) {
     if (prayerDelete && !confirm('永久删除此事项和它的祷告记录？')) return;
-    const day = localDate(stamp());
-    await updatePrayers(items => items.filter(p => p.id !== prayerDelete).map(p => p.id === prayerArchive ? {...p, archived:!p.archived} : p.id === prayerMark ? {...p,days:p.days.includes(day) ? p.days.filter(d => d !== day) : [...p.days, day].sort()} : p));
-    if (prayerMark) {
-      const marked = prayers.find(p => p.id === prayerMark)?.days.includes(day) ?? false;
-      el.setAttribute('aria-pressed', String(marked));
-      el.textContent = marked ? '今天已祷告' : '记为今天已祷告';
-      const latest = el.closest('.prayer-row')?.querySelector('details p');
-      if (latest) latest.textContent = `最近祷告：${prayers.find(p => p.id === prayerMark)?.days.at(-1) ?? '尚未记录'}`;
-    } else render();
+    const day = prayerDay || localDate(stamp());
+    if (prayerMark && el.closest<HTMLElement>('[data-list-day]')?.dataset.listDay !== day) { render(); return; }
+    await updatePrayers(items => items.filter(p => p.id !== prayerDelete).map(p => {
+      if (p.id === prayerArchive) return {...p, archived:!p.archived};
+      if (p.id === prayerMark) return {...p, days:toggleDay(p.days, day)};
+      return p;
+    }));
+    render();
     return;
   }
   const { action, profile, preset, view: nextView, open, bookOpen, methodOpen,
-    resourceChapter, resourceAnchor, chapter, methodTag, journalPanel: panel, favorite, delete: deleteId, more, calendar, calendarDay: day, filterKind, filterValue } = el.dataset;
+    resourceChapter, resourceAnchor, chapter, methodTag, journalPanel: panel, favorite, delete: deleteId, more, calendar, calendarDay: day, prayerDate, filterKind, filterValue } = el.dataset;
+  if (prayerDate) { prayerDay = prayerDate; render(); return; }
   if (more) {openDeleteId=openDeleteId===more?null:more;render();return;}
   if (calendar) { if(calendar==='today'){const now=new Date();calendarYear=now.getFullYear();calendarMonth=now.getMonth();calendarDay=localDate(now.toISOString());}else{const next=new Date(calendarYear,calendarMonth+(calendar==='next'?1:-1),1);calendarYear=next.getFullYear();calendarMonth=next.getMonth();calendarDay=`${calendarYear}-${String(calendarMonth+1).padStart(2,'0')}-01`;}render();return; }
   if (day) {
@@ -809,6 +825,7 @@ async function handleClick(el: HTMLElement) {
     case 'settings': navigate('settings'); break;
     case 'toggle-filters': filtersOpen=!filtersOpen; render(); break;
     case 'reset-filters': selectedActivities.clear();selectedFocus.clear();selectedScope.clear();render();break;
+    case 'return-to-checklist': navigate(prayerReturn); break;
     case 'choose':
       if (el.hasAttribute('data-reset-method-tags')) {selectedActivities.clear();selectedFocus.clear();selectedScope.clear();}
     case 'back-to-methods':
@@ -931,6 +948,32 @@ function changeRange(field: string, value: string) {
 
 app.addEventListener('change', async event => {
   const target = event.target as HTMLInputElement | HTMLSelectElement;
+  if (target instanceof HTMLInputElement && target.hasAttribute('data-prayer-mark')) {
+    const day = prayerDay || localDate(stamp());
+    const listDay = target.closest<HTMLElement>('[data-list-day]')?.dataset.listDay;
+    if (prayerSaving || listDay !== day) { target.checked = !target.checked; return; }
+    prayerSaving = true;
+    target.disabled = true;
+    try {
+      await updatePrayers(items => items.map(p => p.id === target.dataset.prayerMark ? {...p, days:toggleDay(p.days, day)} : p));
+      render();
+    } catch {
+      target.checked = !target.checked;
+      target.disabled = false;
+      alert('记录未保存，请检查本机存储后再试。');
+    } finally {
+      prayerSaving = false;
+    }
+    return;
+  }
+  if (target.hasAttribute('data-prayer-day')) { prayerDay = target.value || localDate(stamp()); render(); return; }
+  if (target.name === 'frequency' && target.form?.hasAttribute('data-prayer-form')) {
+    const date = target.form.querySelector<HTMLInputElement>('[name="until"]')!;
+    target.form.querySelector('[data-date-label]')!.textContent = prayerDateLabel(target.value);
+    date.required = target.value !== '每天';
+    date.value = target.value === '当天' ? localDate(stamp()) : '';
+    return;
+  }
   const {range, filter} = target.dataset;
   if (range && current) {
     changeRange(range, target.value);
