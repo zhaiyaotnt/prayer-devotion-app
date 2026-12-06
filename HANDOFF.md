@@ -1,5 +1,11 @@
 # Session Handoff
 
+## 最新交接 · 2026-12-05 · GitHub Pages 已上线
+
+- 已把 `main` 推送到公开仓库 `zhaiyaotnt/prayer-devotion-app`。按用户确认的范围发布完整 App，原书及拆章 PDF 均排除。检查 GitHub 上用于部署的 `1787d46` 文件树，49 个文件中没有 PDF。
+- GitHub Actions 首次构建和发布成功，运行编号 `47610251773`。正式地址为 `https://zhaiyaotnt.github.io/prayer-devotion-app/`。浏览器验证首页与十章目录可打开，线上经文数据和 service worker 均返回 HTTP 200。
+- 下一步在实体 iPhone 上验证安装、离线重开、笔记持久性及 JSON 恢复。旧本地网址的笔记可通过应用的 JSON 导出和导入迁移。后续应用更新需手动运行 Pages 发布流程。
+
 ## 最新交接 · 2026-12-05 · 准备首次推送
 
 - 用户确认按现有内容立即发布到 `zhaiyaotnt`，无需等待版权核查，原书 PDF 必须排除。已初始化本地 `main`，暂存区检查通过。原书及拆章 PDF、构建输出和本地备份未暂存。
