@@ -1,0 +1,205 @@
+# Session Handoff
+
+## 最新交接 · 2026-12-05 · 准备首次推送
+
+- 用户确认按现有内容立即发布到 `zhaiyaotnt`，无需等待版权核查，原书 PDF 必须排除。已初始化本地 `main`，暂存区检查通过。原书及拆章 PDF、构建输出和本地备份未暂存。
+- 目标仓库尚未创建。现有 Git 凭据被 GitHub 拒绝，准备通过官方 GitHub CLI 登录后继续创建仓库、推送及验证 Pages。
+
+## 最新交接 · 2026-12-05 · 发布账号与内容核查
+
+- 用户指定 GitHub 账号 `zhaiyaotnt`。连接器确认登录账号一致，拟用仓库 `zhaiyaotnt/prayer-devotion-app` 查询返回 404。未创建仓库或发布站点。
+- 核对部署范围。现有构建包含《祷告》第 6–15 章中文伴读及和合本简体全文。源书 PDF 不在构建产物中，也已加入 Git 忽略规则。GetBible 将实际使用的 `cus` 3.1 数据标为公版，Bible Gateway 将该简体译本标为美国公版。目标地区核查及十章伴读公开分发判断仍待完成。
+- 下一步是确认公开版的内容范围，并在指定账号下落实目标仓库。若优先让本人试用完整 App，需选用有访问控制的 HTTPS 部署。此次未修改应用代码，沿用上一条交接中的构建和测试结果。
+
+## 最新交接 · 2026-12-05 · GitHub Pages 发布准备
+
+- 已确认应用可作为静态 PWA 托管。新增手动触发的 GitHub Actions 工作流，使用 Node 24 构建并只上传 `dist/`。新增 `.gitignore`，排除本地输出、源 PDF 和应用默认命名的笔记及备份导出文件。README 记录了启用 Pages、更新缓存和迁移本机笔记的办法。
+- Vite 继续使用相对资源路径。Service worker 缓存升级为 v10，并按安装路径隔离，避免同一 `github.io` 域下其他项目的缓存被清除。
+- 生产构建、工作流 YAML 解析及 service worker 语法检查通过。使用仅在 `/prayer-devotion-app/` 提供构建产物的本地服务器，验证了桌面 Chrome 中第 6 章、路德操练、经文读取和笔记保存，以及 390px 移动视口中的离线重开和笔记读取。同域其他应用缓存保留。未执行远程 Actions 或 iOS 实机验收。
+- 尚未发布。工作目录没有本地 Git 仓库，也未找到可用的目标 GitHub 仓库。确认书籍伴读和经文的公开分发许可、确定目标仓库后，启用 Pages 的 GitHub Actions 来源并运行发布，再检查 HTTPS 地址和安装后的 iOS PWA。
+
+## 最新交接 · 2026-12-05 · 方法大纲、章节往返与个人记录
+
+- 方法标签移除「安静默观」。详情去掉通用经文提示句和通用应用说明，路德页面聚焦四重默想。顺序型大纲及各日课方案用编号与纵向连接线，开放型用不编号的主题标题，慕勒显示读经、默想、祷告可往返。实际操练仍使用原有引导。方法来源按钮显示《祷告》的章节。
+- 资源显示「章节概览」「深入阅读」与书名、章号，源 Markdown 保留原文。相关灵修方法在对应小节之后显示；从方法进入章节时，章内固定的「返回原方法」恢复原详情位置和来源按钮焦点。
+- 首页标注诗篇 1:2 为固定主题经文，增加《祷告》及上次阅读章节入口。收藏保留首页快捷入口，并归入「灵修笔记」的「收藏方法」子页。笔记筛选与结果数量各占独立行，修复窄屏相叠。
+- 备份界面说明 JSON 含全部本机笔记、草稿、经文与方法收藏；可从本机选择 JSON、预览并确认恢复。Markdown 供阅读和留存，上次阅读章节单独保存在浏览器的设置中。离线缓存更新到 v9。
+- 验证通过。生产构建、1440px 和 390px Chrome、320px 标签布局。核对十章正文及中文显示标题、所有来源锚点与返回按钮、方法编号、首页收藏/上次阅读、笔记筛选结果间距、17 条 Session 启动路径、旧快照、离线重开及空白环境备份恢复。预览使用 `http://127.0.0.1:5179/`。
+- 下一步仍是在稳定 HTTPS 源上用已安装的 iOS PWA 验证实际设备行为，并在发布前审查书籍伴读与经文数据的公开分发权限。
+
+## 最新交接 · 2026-12-05 · 灵修资源、方法标签与首页调整
+
+- 复核灵修资源第 06–15 章，生产页面正文、标题和列表与现有 `chapters/CHAPTER_*.md` 的阅读部分逐项相符。对比 `chapters/old/` 中的 Summary 与 Deep Dive（去除空白和 Markdown 标记），第 06 章一致，第 08 章新版多约 9%，第 07、09–15 章新版少约 12%–37%。本次未修改任何章节源文。
+- 导航现为「灵修资源」「灵修方法」；列表区名为「方法库」。单一「方法标签」筛选可多选，按任一所选标签匹配，点「全部」可清除选择。范围分类已移除。收藏可从详情维护并在首页打开。
+- 全部 15 个方法增加来源明确的背景和常开大纲。来源、可选提示、分支与范例直接显示，Session 也移除分步标签及折叠。首页保留经文、草稿续写，提供浏览全部方法和自由灵修的快捷入口，收藏按本机实际选择显示。
+- 各页面使用更明显的衬线标题和无衬线正文。主题改用深梅紫 `#4C3B56`、暖米白 `#F8F6F0` 和少量原金色点缀，应用图标同步。移除了右上斜箭头，离线缓存升级到 v6。
+- `npm run build` 通过。生产版 Chrome 验证 1440px 与 390px，另查 320px 方法库无横向溢出。逐章核对 10 章；检查标签多选与重置、首页快捷入口、15 个详情大纲与收藏。全部 17 条 Session 启动路径再次通过保存、重开，确认离线草稿、旧快照及 JSON/Markdown 导入导出行为。预览使用 `http://127.0.0.1:5179/`。
+- 下一步仍是在稳定 HTTPS 源上用已安装的 iOS PWA 验证实际设备行为。公开发布前需完成伴读书籍与经文数据的授权审查。
+
+## 最新交接 · 2026-12-05 · 第 06–15 章与属灵操练 V1
+
+- 书斋已接入新版 `chapters/CHAPTER_06.md` 至 `CHAPTER_15.md`。按 Markdown 原顺序显示来源、Summary、Deep Dive、原著小标题、列表及正文；相关操练链接位于正文后的独立区域。开发者说明与 Profile 设计留在章节文件中。
+- 当前有 13 个清单方法、已有的加尔文预备心及自由灵修，共 15 个入口。完整 ID、版本、来源、三维标签和引导见 `src/profiles.ts`。共新建 8 个方法，更新 7 个已有入口（含自由灵修）。仓库原先没有慕勒定义。主题式赞美与感恩沿用 `matthew-henry-scripture-prayer`；Lewis 的引导收入该方法，原独立入口退役，历史 `lewis-pleasure-to-praise` 记录继续按快照打开。
+- 分类按操练内容、重点与范围筛选，收藏存于本地。凯勒每日灵修的 `starter`、`morning`、`evening` 分别启动独立 Session，保留晚祷的五项专属引导。灵修笔记按开始日期分组，每段有独立 ID，支持按日期及方法筛选。旧 IndexedDB 结构及 schemaVersion 1 保持兼容；JSON 同时备份收藏，Markdown 导出含方案和引导。
+- 验证通过。Apple Silicon Node 26 的 `npm run build`；生产版 Chrome 1440px 与 390px 移动视口；逐字核对 10 章的正文节点及顺序，验证每个来源的锚点和返回入口。实跑全部 15 个入口及 3 个日课方案，共 17 种启动路径，均可操练、写入、保存并重开。验证主祷文与路德在单页显示引导、欧文「享受／呼求」分支、手动经文、独立主题赞美、预备心结束后再开始、提前结束、同日记录、日期与 Profile 筛选、收藏与离线草稿重开。
+- JSON 与 Markdown 导出通过。JSON 在空白浏览器存储中恢复 17 条记录及收藏；重复备份跳过相同记录，同 ID 的不同内容各自保留，旧 Lewis 快照可打开，无效备份被拒绝。本地预览使用 `http://127.0.0.1:5179/`，测试笔记使用隔离浏览器资料。
+- 下一步：在稳定 HTTPS 源上用安装后的 iOS PWA 实机验证首次启动、离线重开、持久性与备份恢复。本环境无可用 iOS 模拟器，390px 测试使用 Chrome。书籍伴读及经文数据的公开发布权限、目标地区许可审查仍待完成。第 06 章按本次提供的新版 Markdown 导入，未另做原著复核。
+
+## Latest handoff — 2026-12-05 · Source summaries for Chapters 13–15
+
+- Added `chapters/13.md`, `chapters/14.md`, and `chapters/15.md`, each following Summary / Deep Dive with source-paraphrase attribution and physical source-PDF page references. The summaries are somewhat fuller and use varied structures: Chapter 13 contrasts free forgiveness and its cost, Chapter 14 tabulates the three petition forms, and Chapter 15 combines a five-part framework, Psalm-prayer methods, and short/long daily plan comparisons.
+- Chapter 15 reflects the source’s account of George Müller’s Scripture meditation and prayer ordering; it does not convert source questions into a new App profile. No sample prayers, unsupported quotations, or auxiliary questions were invented.
+- Updated `chapters/README.md` with source titles and physical page ranges. Visually checked the title and final pages of each split PDF; page counts/ranges agree with the chapter index. No App code changed; production build was not run for this Markdown-only update.
+- Next: user review of Chapters 13–15; only then decide whether any material should be integrated into the App Library or profiles. Public distribution still requires book/Bible rights review.
+
+## Latest handoff — 2026-12-05 · Chapter 12 praise profiles
+
+- Added three Chapter 12 practice profiles: `cranmer-collect` (five-part collect structure), `matthew-henry-scripture-prayer` (five open Bible-prayer themes with user-selected CUVS scripture), and `lewis-pleasure-to-praise` (from ordinary enjoyment to adoration). Their prompts paraphrase the source descriptions; no sample prayers or auxiliary questions were added. Profiles show source attribution and links back to Chapter 12.
+- Integrated source-paraphrase pages for Chapters 11 and 12 in the Library. Chapter 11 remains without a new profile because the source explains seeking God’s face but does not prescribe a distinct sequence. Chapter 12 summarizes Lewis’s account of praise and links each of the three profiles to its relevant section.
+- Updated `PROFILE_EXAMPLES.md`, `chapters/12.md`, and implementation notes to keep the editorial arrangement and historical source boundary clear.
+- Verification: `npm run build` passed with Node 26 arm64. Desktop UI confirmed all three cards, Matthew Henry and Lewis method details, and navigation from Matthew Henry’s source link to Chapter 12; Lewis’s guide is labeled `祷告引导`. The app is left on the Lewis profile details at `http://127.0.0.1:5174/`. Mobile/iOS PWA checks remain outstanding.
+
+## Latest handoff — 2026-12-05 · App chapters 9–10 and source notes 11–12
+
+- Integrated Chapters 9 (*The Touchstones of Prayer*) and 10 (*As Conversation: Meditating on His Word*) in the Keller book directory and chapter reader. Chapter 9 uses a four-row comparison table for the ten touchstones; Chapter 10 presents Owen’s three movements as an ordered sequence. These are content layouts, not invented prayer prompts.
+- Removed source-PDF page references from the App’s Chapter 7 and 8 attribution notes and added the English chapter titles. App chapter source notes for 9–10 name the book and chapter, with no PDF page numbers.
+- Added source-grounded Chinese paraphrase drafts for Chapters 11 and 12 at `chapters/11.md` and `chapters/12.md`. Chapter 12 includes a table summarizing Cranmer’s collect structure; Chapter 11 stays in prose. Updated the chapter PDF index. The Markdown drafts retain physical PDF page pointers for editorial verification; these do not appear in the App.
+- No sample prayers, invented scripture quotations, or auxiliary questions were added. Attribution distinguishes source paraphrase from original wording. Rights and licensing review remains necessary before distribution.
+- `PATH="/Users/Mia/.local/opt/node-v26.13.1-darwin-arm64/bin:$PATH" npm run build` passed. Next: visually inspect Chapters 9–10 in the open desktop app, then obtain user feedback. Chapters 11–12 are not yet in the App; mobile and installed iOS PWA checks remain outstanding.
+
+> Update this file at the end of each work session. Keep the latest status and next actions at the top; append dated notes when a milestone changes.
+
+## Latest handoff — 2026-12-05 · App Library chapters 7–8
+
+- Replaced the old short Chapter 7–8 placeholders in `src/chapter.ts` with source-aligned Chinese paraphrases following Chapter 6’s Summary / Deep Dive structure. Chapter 7 now covers Calvin’s four rules, the grace coda, access to the Father through Christ, and Torrey’s closing illustration; Chapter 8 traces each petition, the closing doxology, and communal prayer. Both pages identify the English source title and source PDF physical page range.
+- Kept the existing Chapter 7 Calvin profile and Chapter 8 Lord’s Prayer profile links. No new steps, sample prayers, scripture quotations, or auxiliary questions were added. Updated `chapters/07.md` to include Chapter 7’s final illustration so it matches the app companion.
+- `npm run build` passed with Node 26 arm64. The desktop app was opened through the book directory and both chapter pages were visually checked; Chapter 8 is left open at `http://127.0.0.1:5174/` for review. Chapters 9–10 remain Markdown only and are not in the app directory.
+- Next: review the wording and depth of 07–08; revise based on feedback. Then decide whether to integrate 09–10. Mobile and installed iOS PWA checks remain outstanding.
+
+## Latest handoff — 2026-12-05 · Home polish, record persistence, and chapters 7–10
+
+- Removed Home’s “最近记录” panel and its `01 — 03` hero marker. Psalm 1:2 is displayed as three separate lines; quick start remains as the sole Home section. Strengthened method-card and guided-prayer prompt headings, including mobile sizing.
+- Hardened editing persistence: title/note inputs now update the current session immediately; pending input is saved before the scripture picker rerenders the page; saves write a snapshot under the same session ID. In a separate local origin, created and saved a scripture-free Free Devotion, reopened it, selected Genesis 1:1, and saved; the Journal still showed exactly one record, now with the reference. The reported duplicate was not reproducible in the current build.
+- Created [chapters/07.md](chapters/07.md) through [chapters/10.md](chapters/10.md) from the corresponding supplied chapter PDFs. Each file follows Chapter 6’s Summary / Deep Dive structure, includes source physical-page pointers, and separates source paraphrase from App practice associations. No prayer examples or auxiliary questions were added. PDF chapter title pages and page counts were visually checked; source titles and ranges are listed in `chapters/README.md`.
+- Cleaned the mismatched Chapter 6 profile tables by removing the extra app-authored auxiliary-question cells, consistent with the existing content-integrity decision. `AGENTS.md` continues to require this handoff update after each work session.
+- Verification: `npm run build` passed using Node 26 arm64. Desktop browser showed the updated home with no recent-records panel or hero index. The original app remains open at `http://127.0.0.1:5174/`. Narrow mobile and installed iOS PWA behavior remain unverified. The new chapter Markdown is in the resource folder but has not been integrated into the app’s Library pages.
+- Next: verify the new heading and three-line verse at narrow mobile width; if desired, integrate the checked chapters 7–10 into the app Library. Resolve book/Bible licensing before public distribution.
+
+
+## Latest handoff — 2026-12-05 · Home, resources and session layout
+
+- Home hero now displays the supplied Psalm 1:2 wording with the reference; removed the “无需准备好答案” copy. Home quick-start label is “选择一种方法开始”; navigation label is “今日灵修”.
+- Library keeps the current book card visually unchanged and makes it open a dedicated book page containing the chapter directory. The directory is no longer on the Library landing page; book and chapter data are structured per resource for future additions.
+- Session scripture start/end selectors now each occupy a full row, with a wider book-name column. Session headers prominently show the method name; open prompts are labeled “祷告引导” and no longer get star markers. All reflection textareas use the full section width. Replaced “自由祷告 / 其他记录” with “更多灵修笔记”.
+- Journal tab and page heading use “灵修记录” / “我的灵修记录”. The list keeps date/time at left, scripture as the primary title, and method/status below.
+- Production build passed. Browser checked the Psalm home hero, resource card → chapter directory, and journal/session layout. App remains open on the unchanged book card.
+- Next: check the new layouts at narrow mobile widths; iOS installed PWA behavior remains pending device availability.
+
+## Latest handoff — 2026-12-05 · Navigation and practice journal
+
+- Renamed the Home navigation item to `今日灵修` (four Chinese characters).
+- Removed the redundant “查看方法详情” card label and diagonal resource arrows. Added `自由灵修` to the method catalog; its detail page states that CUV scripture selection is optional, and free sessions retain the existing local scripture picker.
+- Reworked Journal records to show date/time at left, scripture reference as the main title, and method plus draft/saved status as the subtitle. When no scripture is selected, a user title is shown if present, otherwise `未选经文`.
+- Browser checked the method catalog, Free Devotion detail, and Journal hierarchy. Production build passed. App is open on the method catalog.
+- `AGENTS.md` now requires updating this handoff at the end of every task/session. Remaining: verify narrow mobile layout and iOS installed PWA behavior when available.
+
+## Latest handoff — 2026-12-05 · Method cards and resource links
+
+- Replaced the long method list with separate method cards and focused detail pages. Each card opens full editorial prompts and an action to start practice.
+- Added direct links from each method card/detail to its supporting Chapter 6 or 7 resource section; Chapter 6 cross-links now open the related method detail.
+- Verified the catalog, Luther detail page, and its Chapter 6 resource jump in the desktop browser. `npm run build` passed. The app remains open on the method catalog.
+
+## Latest handoff — 2026-12-05 · CUV passage selection and content integrity
+
+- Removed app-authored prayer examples and auxiliary questions from the three Chapter 6 profiles and their seed content. Remaining method prompts are labeled as editorially organized guidance, not source quotations.
+- Added local CUVS scripture data and start/end selectors for book, chapter and verse. Chosen passage text appears as a quotation; Matthew 6:9–13 is the editable default for Lord’s Prayer expansion. Data provenance is in `public/bible/SOURCE.md`; target-territory rights review remains a release gate.
+- Luther’s fourfold meditation and Lord’s Prayer expansion show all prompts on one page. Raised method card, source and scripture text sizes, including mobile rules. Service worker caches the Bible data.
+- Bumped the three Chapter 6 profiles to version 4 so new sessions store the revised prompts. Production build passed with `npm run build`.
+
+## Latest handoff — 2026-12-05 · Chapter 6 app sync
+
+- Synchronized the Library’s Chapter 6 title and Summary/Deep Dive text with the checked `chapters/06.md` paraphrase; removed the unsupported “1535” detail from the app copy.
+- Kept all three Chapter 6 methods available and linked: Luther fourfold meditation, Augustine’s open principles, and Lord’s Prayer expansion. Profile cards show source attribution and label prompts as editorially organized guidance, not historical quotations.
+- Profile versions were subsequently updated; see latest handoff above. New sessions store the version and prompt snapshot; existing sessions retain their saved prompt snapshots.
+- Build and automated tests were not run for this update.
+
+## Latest handoff — 2026-12-05 · Chapters 7–8
+
+## Latest handoff — 2026-12-05 · Chapter 6 content and profile update
+
+- Updated the Chapter 6 resource to follow the expanded `chapters/06.md` structure: `内容提要` and `深入回顾`, with fuller Augustine and Luther chapter points and linked method entries. No reader-application section or editorial practice note is shown.
+- Added `lords-prayer-expansion` as a fourth book-derived profile, categorized `单项祷告` and `主祷文展开`. It includes seven prompts and defaults to Matthew 6:9–13. Example prayers have since been removed; see latest handoff above.
+- The Chapter 6 resource links its Augustine, Lord’s Prayer, and Luther methods directly to the method catalog. Method cards remain actionable through their `开始操练` buttons; new sessions copy the profile's scripture default and prompt snapshot so saved practice instances can be revisited and edited.
+- Production build passed with the documented ARM64 Node 26 path. Desktop UI check confirmed the expanded chapter resource, method categories, new profile, prompts, and examples entry. Mobile and installed iOS PWA remain unverified.
+- Next: verify the full guided-session and export/import flow on desktop and a narrow mobile viewport; compare content against an authorized book copy and resolve licensing before public release.
+
+## Previous handoff — 2026-12-05 · Chapters 7–8
+
+- Library now lists and opens chapters 6, 7 and 8. Chapters 7 (*Rules for Prayer*) and 8 (*The Prayer of Prayers*) are concise editorial companion notes, with their unverified-against-Keller status stated in the app.
+- Added the open-ended `calvin-prayer-orientation` profile, linked from chapter 7 and supported by two clearly illustrative examples. It is not presented as a rigid Calvin or Keller sequence.
+- Chapter 7 is cross-referenced to Calvin, *Institutes* III.20.4–16; the public book catalog confirms the chapter titles. Chapter 8 contains no scripture text.
+- Updated `IMPLEMENTATION_NOTES.md` with source and licensing limitations. Keller's chapters still need comparison with an authorized copy before public release.
+- Node 26 ARM64 was already installed at `~/.local/opt/node-v26.13.1-darwin-arm64`; it was missing from the Codex shell's `PATH`. Prepending that directory resolves `node` and `npm` to ARM64/npm 11.20.0. `npm run build` now passes.
+- Desktop preview confirmed the chapter directory, Chapter 7 detail, source links, and the new Calvin profile. Narrow mobile and installed iOS PWA behavior remain unverified.
+- `README.md` now documents the existing local Node path and PATH command. Next: test the responsive mobile layout when a viewport emulation path is available; iOS PWA still needs a physical device and HTTPS origin.
+
+## Latest handoff — 昼夜思想
+
+- The app is now 昼夜思想 / 我的灵修指引, with 今日、书库、方法、操练 navigation. Reading text and controls are larger on desktop and mobile.
+- `src/chapter.ts` contains the expanded Chinese companion based on `chapters/06.md` (not verified quotations). Its method buttons focus the corresponding profile in 灵修方法 without creating a session. `src/reading.css` contains the reading scale and table styles. IndexedDB and backup schema are unchanged.
+- TypeScript and static checks of both chapter targets passed. No automated test script is configured. Production build and visual checks remain pending: the available bundled arm64 Node runs TypeScript but macOS rejects Rollup’s native module due to differing signing teams. Next: use a standalone arm64 Node, build, and check both chapter links and reading sizes on desktop and phone.
+
+## Previous status — 2026-12-05
+
+The MVP implementation is in the workspace. It has **not yet been successfully built or visually tested**. The latest environment check still resolves `node` to `/usr/local/bin/node`, an x86_64 executable on an arm64 Mac. `node -p 'process.arch'` fails with `Bad CPU type in executable`. A request to `http://localhost:5173/` also failed because no Vite server was listening at the time of the check.
+
+`node_modules/` and `package-lock.json` are present, but their presence does not prove that the app builds or that the current Node runtime can execute Vite.
+
+## What is implemented
+
+- Vite + TypeScript app scaffold with Chinese-first, responsive PWA navigation: Home, Library, Practices and Journal.
+- Chapter 6 companion draft based on the supplied `chapters/06.md`, labeled as unverified and not presented as a quotation.
+- Luther fourfold ordered practice, Augustine open-ended themes, and Free Devotion.
+- Earlier seed examples were removed; see latest handoff for content-integrity decisions.
+- Scripture passage ranges now resolve against locally bundled CUVS data; see latest handoff.
+- IndexedDB session drafts and history, autosave, resume, profile prompt snapshots, focused prayer view, JSON backup/import preview, conflict copy retention, Markdown export and deletion controls.
+- Service worker caches the built app shell/assets; personal notes stay in IndexedDB.
+- Opening `index.html` directly by `file://` shows a startup explanation. Run through Vite instead.
+
+## Important files
+
+- `AGENTS.md` — project instructions.
+- `DESIGN.md`, `PRODUCT_CONTEXT.md`, `chapters/06.md`, `PROFILE_EXAMPLES.md` — supplied product/content sources. They are at repository root; there is no `docs/` directory.
+- `src/main.ts` — app flow, profile definitions, session persistence and import/export.
+- `src/style.css` — responsive visual design.
+- `public/sw.js`, `public/manifest.webmanifest` — PWA support.
+- `IMPLEMENTATION_NOTES.md` — deviations, privacy boundary, content/licensing release gates and testing limits.
+- `README.md` — local run instructions and Node troubleshooting.
+
+## Next actions
+
+1. Fix the shell runtime. Install/activate macOS Apple Silicon **arm64** Node from the [official Node.js download page](https://nodejs.org/en/download/). Open a new terminal and verify:
+
+   ```sh
+   type -a node npm
+   file "$(command -v node)"
+   node -p 'process.arch'  # must print arm64
+   ```
+
+   If the old `/usr/local/bin/node` still wins, adjust `PATH` so the arm64 installation appears first and run `hash -r`.
+
+2. From the project root, run `npm install`, `npm run build`, and `npm run dev`; open Vite's `http://localhost:5173/` URL (not `file://`). Check browser console if the page does not render.
+3. Verify the full flow: start Luther → add a scripture reference → use/skip steps → reload/resume → JSON export/import on another browser profile → Markdown export. Also check Augustine without scripture, Free Devotion without scripture, duplicate and conflicting imports, and invalid backup rejection.
+4. Check desktop and narrow mobile layouts. For installed iOS PWA and offline behavior, use a stable HTTPS origin; this was not tested in the previous session.
+5. Keep the content release gates in `IMPLEMENTATION_NOTES.md`: verify Chapter 6 and the full book TOC against authorized sources; review copyright and Bible translation licensing.
+
+## Architecture/content notes
+
+- Raw IndexedDB API is used behind small persistence functions rather than Dexie, to avoid adding a runtime dependency in the initially empty repo.
+- Profile configuration is currently centralized in `src/main.ts`; there is no custom profile editor.
+- Only Chapter 6's known title is shown. Other titles are withheld until the book's full TOC is verified.
+- No backend, account, analytics, runtime AI or automatic sync. Browser storage can be cleared/evicted; backups are plaintext and may contain sensitive notes.
+
+## Previous session handoff
+
+The prior session implemented the MVP and documented unresolved content/licensing issues. A direct `file://` opening showed blank because browsers do not run Vite's TypeScript entry that way; a static startup hint was added. The user then reported `env: node: Bad CPU type in executable`; diagnostics confirmed the old Intel Node remains active. The current session did not manage to start Vite or complete a build.

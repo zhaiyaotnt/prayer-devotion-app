@@ -1,0 +1,27 @@
+const CACHE_PREFIX = `jing-shi-shell:${self.registration.scope}:`;
+const CACHE = `${CACHE_PREFIX}v10`;
+const SHELL=['./','./index.html','./manifest.webmanifest','./icon.svg','./bible/cuvs.json'];
+self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(async cache=>{await cache.addAll(SHELL);const html=await cache.match('./index.html');if(html){const source=await html.text();const assets=[...source.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)].map(match=>match[1]).filter(path=>!/^https?:/.test(path));if(assets.length)await cache.addAll(assets);}}).then(()=>self.skipWaiting())));
+self.addEventListener('activate', event => {
+  event.waitUntil(caches.keys().then(keys => Promise.all(
+    keys.filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE).map(key => caches.delete(key))
+  )).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET' || !event.request.url.startsWith(self.registration.scope)) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const cached = await cache.match(event.request);
+    if (cached) return cached;
+
+    try {
+      return await fetch(event.request);
+    } catch (error) {
+      if (event.request.mode === 'navigate') {
+        const shell = await cache.match('./index.html');
+        if (shell) return shell;
+      }
+      throw error;
+    }
+  })());
+});
