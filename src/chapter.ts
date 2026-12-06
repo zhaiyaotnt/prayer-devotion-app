@@ -60,6 +60,8 @@ function loadChapter(number: number, markdown: string) {
   const end = rawLines.findIndex(line => /^# 第二部分|^## (?:Practice Profile|(?:Codex )?(?:内容)?导入说明)/.test(line));
   const lines = rawLines.slice(bilingual ? 0 : 1, end < 0 ? undefined : end);
   const html: string[] = [];
+  const sections: {id: string; label: string; level: number}[] = [];
+  let sectionIndex = 0;
   const openSections: {level: number; links: string}[] = [];
   function finishSections(nextLevel: number) {
     while (openSections.length && openSections[openSections.length - 1].level >= nextLevel) {
@@ -78,7 +80,9 @@ function loadChapter(number: number, markdown: string) {
       finishSections(level);
       const tag = `h${level}`;
       const displayLabel = label === 'Summary' ? '章节概览' : label === 'Deep Dive' ? '深入阅读' : label;
-      html.push(`<${tag}${anchor ? ` id="${anchor}"` : ''}>${inline(displayLabel)}</${tag}>`);
+      const id = anchor ?? `sec-${number}-${sectionIndex++}`;
+      html.push(`<${tag} id="${id}">${inline(displayLabel)}</${tag}>`);
+      if (level <= 3) sections.push({id, label: displayLabel, level});
       if (anchor) {
         const related = profiles.filter(profile => profile.sources.some(([chapter, section]) => chapter === number && section === anchor));
         if (related.length) openSections.push({level, links: related.map(profile =>
@@ -96,7 +100,7 @@ function loadChapter(number: number, markdown: string) {
     }
   }
   finishSections(0);
-  return { number, title, subtitle, content: `<article class="chapter-content">${html.join('')}</article>` };
+  return { number, title, subtitle, sections, content: `<article class="chapter-content">${html.join('')}</article>` };
 }
 
 export const chapters = Object.entries(sources).map(([path, markdown]) =>

@@ -459,3 +459,42 @@ img.resource-cover { display:block; height:auto; padding:0; background:none; }
 .prayer-manager-intro{margin:1.3rem 0 2rem;padding:1.5rem;border-radius:16px;background:#eee9f0}.prayer-manager-stats{display:flex;gap:1.5rem;margin-top:1.2rem;color:var(--muted);font-size:.78rem}.prayer-manager-stats span{display:flex;align-items:baseline;gap:.4rem}.prayer-manager-stats b{font:500 1.35rem var(--serif);color:var(--accent)}
 .prayer-manager>section>h3{font:500 1rem var(--serif);color:var(--accent);margin:1.5rem 0 .35rem}.prayer-row{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:1rem .25rem}.prayer-row-main{display:grid;gap:.3rem;min-width:0}.prayer-row-main strong{font:500 1rem var(--serif);color:var(--ink)}.prayer-row-main small{font-size:.76rem;color:var(--muted)}.prayer-row details{flex:none}.prayer-row details summary{font-size:.78rem;color:#74694e}.prayer-row details[open]{position:relative}.prayer-row details[open] .prayer-form{padding:.6rem 0}.prayer-archive{margin-top:2rem;border-top:1px solid var(--line)}.prayer-archive>summary{list-style:none;display:flex;justify-content:space-between;padding:1rem .2rem;color:var(--muted);font-size:.86rem}.prayer-archive>summary::-webkit-details-marker{display:none}.prayer-archive>summary span{color:#9a8c70}
 @media(max-width:600px){.prayer-day-card{border-radius:14px}.prayer-day-top{display:grid}.prayer-date-picker{grid-template-columns:auto 1fr;align-items:center}.prayer-date-picker input{justify-self:end;max-width:175px}.prayer-progress{gap:.65rem}.prayer-check{gap:.65rem}.check-state{font-size:.65rem}.prayer-history-row{grid-template-columns:6.5rem 1fr auto}.prayer-manage-link{align-items:flex-start;flex-direction:column}.prayer-row{align-items:flex-start}.prayer-manager-intro{padding:1.15rem}}
+
+/* Session ergonomics: sticky footer, step jump links, chapter nav, backup nudge. */
+.session-footer{position:sticky;bottom:0;z-index:2;background:#f7f5ef;padding-top:12px;padding-bottom:12px}
+.step-jump{display:flex;flex-wrap:wrap;gap:.4rem;margin:0 0 1.1rem}
+.step-jump a,.chapter-nav a{display:inline-block;min-height:38px;padding:.45rem .85rem;border:1px solid var(--accent-line);border-radius:999px;color:var(--accent);font-size:.85rem;text-decoration:none}
+.prompt-block[id]{scroll-margin-top:1rem}
+.chapter-nav{display:flex;flex-wrap:wrap;gap:.4rem;max-width:740px;margin:0 auto 1.5rem}
+.settings-row{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.7rem 0;border-bottom:1px solid var(--line)}
+.settings-row span{font-size:1rem}
+.backup-nudge{max-width:900px;margin:0 auto 1.2rem;padding:1rem 1.1rem;border:1px solid var(--line);border-inline-start:2px solid var(--gold);border-radius:12px;background:#fbfaf6;display:grid;gap:.7rem}
+.backup-nudge p{margin:0;font-size:.95rem;line-height:1.7;color:var(--ink)}
+.backup-nudge>div{display:flex;flex-wrap:wrap;gap:.6rem}
+.calendar-grid i.prayed{background:#ad9568}
+.calendar-footer .legend-dot{display:inline-block;width:7px;height:7px;border-radius:50%;vertical-align:middle}
+.calendar-footer .legend-dot.saved{background:#7b6b88}
+.calendar-footer .legend-dot.draft{border:1px solid #7b6b88}
+.calendar-footer .legend-dot.prayed{background:#ad9568}
+@media(max-width:600px){.session-footer{bottom:calc(68px + env(safe-area-inset-bottom))}}
+
+/* Large text: scale the shared reading variables. */
+html.large-text{--body:1.15rem;--ui:1.05rem;--caption:.9rem}
+html.large-text .chapter-content{font-size:1.25rem}
+html.large-text .scripture-quote{font-size:1.3rem}
+@media(max-width:600px){html.large-text .chapter-content{font-size:1.18rem}}
+
+/* Night mode: warm dark plum, keeps the accent readable. */
+:root[data-theme="dark"]{--accent:#c3b1d4;--ink:#e9e2ec;--muted:#a89fae;--gold:#c2a86b;--line:#3a3340;--accent-wash:#2e2836;background:#211c26;color:var(--ink)}
+[data-theme="dark"] body,[data-theme="dark"] .rail{background:#211c26}
+[data-theme="dark"] .home-start,[data-theme="dark"] .calendar-panel,[data-theme="dark"] .method-card,[data-theme="dark"] .journal-item,[data-theme="dark"] .settings-page,[data-theme="dark"] .modal,[data-theme="dark"] .method-how,[data-theme="dark"] .filter-drawer,[data-theme="dark"] .prayer-manager-intro,[data-theme="dark"] .backup-nudge,[data-theme="dark"] .resource-feature{background:#2a2431}
+[data-theme="dark"] .home-reading-link,[data-theme="dark"] .routine-entry,[data-theme="dark"] .suggestions button{background:#2e2836}
+[data-theme="dark"] .prayer-day-card{background:linear-gradient(145deg,#2c2633,#262029)}
+[data-theme="dark"] .mobile-nav{background:#211c26f5}
+[data-theme="dark"] .nav-item.on,[data-theme="dark"] .mobile-nav button.on{background:var(--accent-wash)}
+[data-theme="dark"] .text-area,[data-theme="dark"] .text-input,[data-theme="dark"] .range-point select,[data-theme="dark"] .filter-bar select,[data-theme="dark"] .filter-bar input[type="date"],[data-theme="dark"] .manual-scripture .text-input,[data-theme="dark"] .prayer-form input,[data-theme="dark"] .prayer-form select,[data-theme="dark"] .prayer-date-picker input{background:#2a2431;color:var(--ink)}
+[data-theme="dark"] .passage-preview,[data-theme="dark"] .focus-scripture,[data-theme="dark"] .chapter-methods,[data-theme="dark"] .editor-note,[data-theme="dark"] .chapter-warning,[data-theme="dark"] .import-preview,[data-theme="dark"] .chapter-content thead{background:#2e2836}
+[data-theme="dark"] .chapter-return,[data-theme="dark"] .session-footer,[data-theme="dark"] .method-detail .method-actions{background:#211c26}
+[data-theme="dark"] .dark-button,[data-theme="dark"] .method-filter-options button[aria-pressed="true"]{background:#6f5a80;color:#f8f6f0}
+[data-theme="dark"] .toast{background:#6f5a80}
+[data-theme="dark"] .method-card-description,[data-theme="dark"] .method-detail-description,[data-theme="dark"] .method-background p,[data-theme="dark"] .method-usage,[data-theme="dark"] .session-heading p,[data-theme="dark"] .profile-body p,[data-theme="dark"] .prompt-main>p,[data-theme="dark"] .resource-description,[data-theme="dark"] .page-head p{color:var(--muted)}
