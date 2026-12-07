@@ -187,7 +187,7 @@ export const profiles: Profile[] = [
     activities: ['预备心', '自省'], focus: ['预备内心'],
     layout: 'open', scripture: 'optional',
     sources: [[7, 'calvin-prayer-source', '加尔文《基督教要义》III.20']],
-    usage: '可单独用来预备内心，任选与当前处境相关的提示。',
+    usage: '可单独用来预备内心，任选与当前处境相关的提示。信靠与盼望是同一项规则的两面，须一同理解。',
     examples: ['诗篇 130:4 · 由赦免思想敬畏。', '罗马书 8:28 · 思想在结果未明时仍可信靠神的智慧。'],
     fullExamples: [{
       id: 'daniel-9-18', title: '但以理书 9:18–19 · 不敢因自己的义恳求', scriptureRef: '但以理书 9:18–19',
@@ -206,7 +206,7 @@ export const profiles: Profile[] = [
       { id: 'need', title: '承认需要', prompt: '我现在真实需要什么帮助？有什么不必伪装或遮掩？' },
       { id: 'humility', title: '谦卑', prompt: '我愿意承认什么有限、亏欠或需要赦免之处？' },
       { id: 'trust', title: '顺服中的信靠', prompt: '我可以坦白求什么，同时把结果交给神的智慧？' },
-      { id: 'hope', title: '带着盼望祈求', prompt: '我可以根据神的良善与邀请，带着什么具体盼望继续祈求？' }
+      { id: 'hope', title: '带着盼望祈求', prompt: '我可以根据神的良善与邀请，带着什么具体盼望继续祈求？', optional: '恩典的限定：祷告的表现不是蒙垂听的资格；奉耶稣的名是依靠基督的救赎，而非自己的资历。' }
     ]
   },
   {
@@ -301,8 +301,8 @@ export const profiles: Profile[] = [
   {
     id: 'cranmer-collect', version: 2, title: '克兰麦五段式祷告',
     description: '以神的性情为祈求的根据，表达所求与盼望，并记念基督作中保。',
-    background: '凯勒以《公祷书》的圣餐礼祷文说明克兰麦集祷文的结构。例中的祈求由神洞悉人心这一真理引出，求圣灵洁净思想，好使人更爱神、荣耀神。称呼、真理、请求、盼望与奉基督的名这五部分，帮助祷告者把具体所求与所信的真理相连。',
-    activities: ['祈求'], focus: ['祈求代祷'],
+    background: '凯勒以《公祷书》的圣餐礼祷文说明克兰麦集祷文的结构。例中的祈求由神洞悉人心这一真理引出，求圣灵洁净思想，好使人更爱神、荣耀神。称呼、真理、请求、盼望与奉基督的名这五部分，帮助祷告者把具体所求与所信的真理相连。这是按 Keller 对集祷文常见结构的介绍整理的操练，不是声称每篇 Cranmer 祷文都必然逐字符合此模板。',
+    activities: ['赞美', '祈求'], focus: ['祈求代祷'],
     layout: 'ordered', showAllPrompts: true, guideLabel: '祷告引导', scripture: 'optional',
     sources: [[12, 'praise-habit-source', '托马斯·克兰麦《公祷书》的集祷文结构']],
     usage: '用这五部分整理一项具体祈求。可以写下关键词，也可以直接祷告。',
@@ -331,7 +331,7 @@ export const profiles: Profile[] = [
   {
     id: 'matthew-henry-scripture-prayer', version: 2, title: '主题式赞美与感恩',
     description: '使用亨利按主题祷告的方法与凯勒的提纲，按神的属性与恩惠献上赞美和感恩。',
-    background: '马修·亨利在《祷告方法》中按主题整理圣经中的祷告。凯勒沿用主题组织的方式，为赞美和感恩列出提纲：赞美聚焦于神是谁、他做了什么，感恩则记念他的赐予和恩惠。凯勒也介绍了 Lewis 的做法，借一份日常享受思想赐予者的荣美。',
+    background: '亨利原书《祷告方法》分五部分——赞美、认罪、祈求、感恩、代祷；本方法只取其中赞美与感恩两部分，按凯勒第 12 章的提纲使用；认罪见路德四重默想与每日自省，祈求代祷见克兰麦与巴刻。赞美聚焦于神是谁、他做了什么，感恩则记念他的赐予和恩惠。凯勒也介绍了 Lewis 的做法，借一份日常享受思想赐予者的荣美。',
     activities: ['赞美', '感恩'], focus: ['赞美感恩'],
     layout: 'open', showAllPrompts: true, scripture: 'optional',
     sources: [[12, 'praise-habit-source', '马修·亨利《祷告方法》、凯勒的主题提纲与 Lewis 的赞美引导']],
