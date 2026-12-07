@@ -8,7 +8,7 @@ test('full examples reference real steps, carry provenance and parseable scriptu
   for (const p of withExamples) {
     for (const ex of p.fullExamples) {
       assert.ok(ex.title.trim(), `${p.id} example needs a title`);
-      assert.ok(['作者示范', '原文案例＋编辑填空', '编辑应用示例'].includes(ex.sourceTag), `${p.id} example ${ex.id} needs a provenance tag`);
+      assert.ok(['作者示范', '方法示例', '经文案例'].includes(ex.sourceTag), `${p.id} example ${ex.id} needs a provenance tag`);
       assert.ok(ex.sourceNote.trim(), `${p.id} example ${ex.id} needs a source note`);
       assert.ok(ex.notes.length > 0, `${p.id} example ${ex.id} needs notes`);
       const allSteps = [...p.steps, ...(p.presets ?? []).flatMap(preset => preset.steps)];
