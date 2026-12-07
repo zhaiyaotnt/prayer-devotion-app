@@ -94,12 +94,16 @@ function calendar(){
     const day = localDate(new Date(calendarYear, calendarMonth, i + 1).toISOString());
     const count = counts.get(day);
     const devotionMark = count?.saved ? '<i class="saved"></i>' : count?.draft ? '<i class="draft"></i>' : '';
-    const dateSpecific = prayers.filter(p => !p.archived && p.frequency === '当天' && p.until === day);
+    const duePrayers = todayItems(prayers, day);
+    const recordedPrayers = duePrayers.filter(p => p.days.includes(day)).length;
     const prayedBefore = prayers.some(p => p.days.includes(day));
-    const hasUnprayedDateSpecific = dateSpecific.some(p => !p.days.includes(day));
-    const prayerMark = hasUnprayedDateSpecific ? '<i class="prayed-draft"></i>' : prayedBefore ? '<i class="prayed"></i>' : '';
+    const hasUnprayedDateSpecific = prayers.some(p => !p.archived && p.frequency === '当天' && p.until === day && !p.days.includes(day));
+    const hasPendingAfterPrayer = prayedBefore && duePrayers.length > recordedPrayers;
+    const prayerMark = hasUnprayedDateSpecific || hasPendingAfterPrayer
+      ? '<i class="prayed-draft"></i>'
+      : prayedBefore ? '<i class="prayed"></i>' : '';
     const devotionLabel = count?.saved ? `灵修 ${count.saved} 段` : count?.draft ? `灵修 ${count.draft} 段草稿` : '灵修无记录';
-    const prayerLabel = prayedBefore ? '祷告有记录' : dateSpecific.length ? '祷告有待办' : '祷告无事项';
+    const prayerLabel = hasPendingAfterPrayer ? `祷告部分完成 ${recordedPrayers}/${duePrayers.length}` : prayedBefore ? '祷告有记录' : hasUnprayedDateSpecific ? '祷告有待办' : '祷告无事项';
     return `<button data-calendar-day="${day}" class="${day === calendarDay ? 'selected' : ''} ${day === localDate(stamp()) ? 'today' : ''}" aria-label="${day}，${devotionLabel}，${prayerLabel}，查看当天笔记">
       ${i + 1}<span class="day-marks" aria-hidden="true">${devotionMark}${prayerMark}</span></button>`;
   });

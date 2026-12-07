@@ -576,11 +576,17 @@ html.large-text .scripture-quote{font-size:1.3rem}
 @media(max-width:949px) and (min-width:601px) { .method-catalog { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:600px) {
   .method-catalog { grid-template-columns:1fr; gap:.75rem; }
-  .journal-filters .journal-filter-method,.journal-filters .journal-filter-date { flex:1 1 100%; min-width:0; }
-  .journal-filters .journal-filter-date input { display:block; width:100%; min-width:0; max-width:100%; box-sizing:border-box; }
+  .main { width:100%; min-width:0; max-width:100%; margin:0; }
+  .journal-filters { display:grid; grid-template-columns:minmax(0,1fr); width:100%; min-width:0; }
+  .journal-filters > label { display:grid; grid-template-columns:minmax(0,1fr); width:100%; min-width:0; }
+  .journal-filters select,.journal-filters input[type="date"] { display:block; width:100%; min-width:0; max-width:100%; min-height:44px; box-sizing:border-box; }
   .calendar-footer { align-items:flex-start; gap:.35rem; }
   .calendar-footer > span { gap:.55rem; }
 }
+
+html { overflow-x:clip; }
+@supports not (overflow-x:clip) { html { overflow-x:hidden; } }
+#app,.app-shell,.main { min-width:0; }
 
 /* Keep fixed legacy colors readable against the dark theme surfaces. */
 [data-theme="dark"] .home-start h2,[data-theme="dark"] .home-recommendation,
