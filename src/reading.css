@@ -392,6 +392,7 @@ body,.rail{background:#f7f5ef}.main{max-width:1380px}.page-head h1{font-size:34p
 .home-hero .hero-copy { box-sizing:border-box; width:50%; max-width:32rem; margin-inline:0 auto; text-align:left; }
 .routine-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 16px; }
 .routine-entry { display:flex; align-items:center; gap:.75rem; min-width:0; min-height:48px; padding:.65rem 1rem; background:transparent; border:1px solid var(--line); border-radius:10px; color:var(--accent); font:inherit; text-align:left; }
+.routine-entry > span:first-child { font-weight:600; }
 .routine-entry.primary { background:var(--accent-wash); border-color:transparent; font-weight:600; }
 .routine-entry small { flex:1; min-width:0; text-align:right; overflow-wrap:anywhere; color:var(--muted); font-weight:400; }
 .routine-arrow { margin-inline-start:auto; }
@@ -435,9 +436,11 @@ img.resource-cover { display:block; height:auto; padding:0; background:none; }
 .prayer-day-top p,.prayer-manager-intro p{margin:.35rem 0 0;color:var(--muted);font-size:.9rem;line-height:1.7}
 .prayer-date-picker{display:grid;gap:.35rem;color:var(--muted);font-size:.75rem;white-space:nowrap}
 .prayer-date-picker input{border:1px solid var(--line);border-radius:9px;padding:.65rem;background:#fffefa;color:var(--ink);font:inherit}
-.prayer-progress{display:grid;grid-template-columns:auto minmax(90px,1fr);align-items:center;gap:1rem;padding:1.15rem 0 .5rem;color:var(--muted);font-size:.8rem}
+.prayer-progress{display:grid;grid-template-columns:auto minmax(60px,1fr) auto;align-items:center;gap:.75rem;padding:1.15rem 0 .5rem;color:var(--muted);font-size:.8rem}
 .prayer-progress b{color:var(--accent);font:500 1.15rem var(--serif)}
 .prayer-progress>div{height:5px;border-radius:9px;background:#e8e3d9;overflow:hidden}.prayer-progress i{display:block;height:100%;border-radius:9px;background:#8a7956;transition:width .2s}
+.prayer-select-all{min-height:40px;padding:.35rem .8rem;border:1px solid var(--accent-line);border-radius:999px;background:transparent;color:var(--accent);font-size:.78rem;white-space:nowrap}
+.prayer-select-all:disabled{opacity:.65;cursor:default}
 .prayer-day-card .prayer-list{margin:.6rem 0 0}
 .prayer-checklist{margin:0!important}
 .prayer-checklist li+li{position:relative;border-top:0}

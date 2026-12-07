@@ -906,6 +906,15 @@ async function handleClick(el: HTMLElement) {
   const { action, profile, preset, view: nextView, open, bookOpen, methodOpen,
     resourceChapter, resourceAnchor, chapter, methodTag, journalPanel: panel, favorite, delete: deleteId, more, calendar, calendarDay: day, prayerDate, filterKind, filterValue, exampleOpen, exampleStart } = el.dataset;
   if (prayerDate) { prayerDay = prayerDate; render(); return; }
+  if (action === 'prayer-select-all') {
+    const day = el.dataset.selectAllDay || prayerDay || localDate(stamp());
+    const visibleIds = new Set([...todayItems(prayers, day), ...prayers.filter(p => p.archived && p.days.includes(day))].map(p => p.id));
+    await updatePrayers(items => items.map(p => visibleIds.has(p.id) && !p.days.includes(day)
+      ? {...p, days:toggleDay(p.days, day)}
+      : p));
+    render();
+    return;
+  }
   if (more) {openDeleteId=openDeleteId===more?null:more;render();return;}
   if (calendar) { if(calendar==='today'){const now=new Date();calendarYear=now.getFullYear();calendarMonth=now.getMonth();calendarDay=localDate(now.toISOString());}else{const next=new Date(calendarYear,calendarMonth+(calendar==='next'?1:-1),1);calendarYear=next.getFullYear();calendarMonth=next.getMonth();calendarDay=`${calendarYear}-${String(calendarMonth+1).padStart(2,'0')}-01`;}render();return; }
   if (day) {
