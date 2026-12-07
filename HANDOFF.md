@@ -1,5 +1,11 @@
 # Session Handoff
 
+## 手机完整示例底部按钮修复 · 待部署
+
+- 2026-12-06：修复「用这个示例开始操练」在手机长示例弹窗中被挤出或遮挡的问题。示例弹窗现在按动态视口高度限高，正文独立滚动，底部操作栏不收缩；弹窗层级高于手机底部导航，两个操作按钮在窄屏同一行完整显示。改动：`src/main.ts`、`src/reading.css`。
+- 验证：项目 Node 26 arm64 `npm run build` 通过，`git diff --check` 通过。本地预览先检查到既有 5173 监听，但当前环境无法连接；用 `npm run preview -- --host 127.0.0.1 --port 5179` 在受限终端启动遇到 `EPERM`，改用获准终端成功，预览 URL 为 `http://127.0.0.1:5179/`（浏览器核对时也使用同一服务的 `http://localhost:5179/`）。桌面弹窗按钮可见；390×667 与 320×568 手机视口中，长主祷文示例的主按钮和关闭按钮均可见，滚动正文后底部操作栏仍可见。iOS 真机安装版未验证。
+- 下一步：提交并推送修复，手动触发 Pages 工作流；部署后在 iPhone 安装版核对按钮及安全区域。
+
 ## 完整示例文案已推送并部署
 
 - 2026-12-06 18:07 PST：示例文案及步骤口吻修订已推送至 `main`（`3b21dde`）。手动触发 [Pages 工作流 #9](https://github.com/zhaiyaotnt/prayer-devotion-app/actions/runs/47733494457)，构建与部署成功；线上地址为 https://zhaiyaotnt.github.io/prayer-devotion-app/。

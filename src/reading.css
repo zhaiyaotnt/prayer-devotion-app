@@ -510,8 +510,9 @@ html.large-text .scripture-quote{font-size:1.3rem}
 .example-card-title { font:600 1.05rem/1.5 var(--serif); }
 .example-card-source { font-size:.78rem; color:var(--muted); }
 .example-card-go { color:var(--gold); font-size:1.15rem; flex:none; }
-.example-modal { width:min(680px,100%); max-height:88vh; padding:0; display:flex; flex-direction:column; overflow:visible; }
-.example-body { overflow-y:auto; padding:32px 36px 10px; min-height:0; }
+.example-scrim { z-index:30; }
+.example-modal { width:min(680px,100%); max-height:88vh; padding:0; display:flex; flex-direction:column; overflow:hidden; }
+.example-body { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:32px 36px 10px; }
 .example-body .eyebrow { color:var(--gold); }
 .example-modal h2 { font:500 24px/1.4 var(--serif); margin:8px 0 10px; }
 .example-source { display:flex; align-items:flex-start; gap:.6rem; font-size:.85rem; line-height:1.7; color:var(--muted); margin:0 0 1.1rem; }
@@ -530,15 +531,16 @@ html.large-text .scripture-quote{font-size:1.3rem}
 .example-step-main p { font:.95rem/1.9 var(--serif); color:var(--ink); margin:0 0 .3rem; }
 .example-step-main p b { color:var(--accent); }
 .example-note { font-size:.8rem; line-height:1.7; color:var(--muted); border-top:1px solid var(--line); padding-top:.9rem; margin:0; }
-.example-actions { display:flex; align-items:center; gap:1rem; padding:14px 36px calc(16px + env(safe-area-inset-bottom)); background:#f8f6f0; border-top:1px solid var(--line); }
+.example-actions { flex:none; display:flex; align-items:center; gap:1rem; padding:14px 36px calc(16px + env(safe-area-inset-bottom)); background:#f8f6f0; border-top:1px solid var(--line); }
 .example-actions .dark-button { flex:1; }
 [data-theme="dark"] .example-card { background:#2e2836; }
 [data-theme="dark"] .example-card:hover { background:#38303f; }
 [data-theme="dark"] .example-actions { background:#2a2431; }
 @media(max-width:600px){
-  .example-modal { max-height:calc(100vh - 24px); }
+  .example-scrim { padding:12px; }
+  .example-modal { max-height:calc(100vh - 24px); max-height:calc(100dvh - 24px); }
   .example-body { padding:26px 20px 10px; }
   .example-modal h2 { font-size:22px; }
-  .example-actions { padding:12px 20px calc(14px + env(safe-area-inset-bottom)); flex-wrap:wrap; }
-  .example-actions .dark-button { width:100%; flex:none; }
+  .example-actions { padding:12px 20px calc(14px + env(safe-area-inset-bottom)); }
+  .example-actions .dark-button { min-width:0; }
 }

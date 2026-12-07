@@ -628,7 +628,7 @@ function exampleModal() {
     }).join('');
     return `<li class="example-step"><span class="example-step-num" aria-hidden="true">${index + 1}</span><div class="example-step-main"><h3>${esc(step?.title ?? note.stepId)}</h3>${lines}</div></li>`;
   }).join('');
-  return `<div class="scrim"><section class="modal example-modal" role="dialog" aria-modal="true" aria-labelledby="example-title">
+  return `<div class="scrim example-scrim"><section class="modal example-modal" role="dialog" aria-modal="true" aria-labelledby="example-title">
     <button class="modal-close" data-action="close-example" aria-label="关闭">×</button>
     <div class="example-body">
       <div class="eyebrow">完整示例 · 仅供参考</div>
