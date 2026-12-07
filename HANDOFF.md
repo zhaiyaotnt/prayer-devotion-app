@@ -9,7 +9,7 @@
 - 版本号未动：三处仍是 v2。旧 session 存的是自己的提示快照，不受文案改动影响；若升版，旧克兰麦 session 反而会因 legacy 判定丢掉「祷告引导」标签，所以按审计「不影响旧 Session」的要求不升版。
 - 审计报告末尾另两个「可顺手做的」（路德示例换第一诫到第一位、主祷文 usage 加颂赞不在原文的半句）本次没做——任务只定了上面三处。
 - 验证：Node 24 `npm run build` 通过；`npm test` 10/10 通过；`git diff --check` 通过。
-- 部署：已推送至 `main`（commit 待填），与 HANDOFF 更新同一批；待触发 Pages 工作流（仍需 Yao 发新的 GitHub 两步验证码）。
+- 部署：已推送至 `main`（commit `ba2e6b7bb3d9841883400d55000faad561963b9e`，与 HANDOFF 更新同一批）；待触发 Pages 工作流（仍需 Yao 发新的 GitHub 两步验证码）。
 
 ## 完整示例补齐 · 其余 11 个方法各加 1 例
 
