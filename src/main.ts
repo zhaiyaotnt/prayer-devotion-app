@@ -14,6 +14,10 @@ type Session = { id: string; passageRange?:PassageRange; showAllPrompts?:boolean
 let bibleBooks:BibleBook[]=[];
 let bibleLoadError='';
 const app = document.querySelector<HTMLDivElement>('#app')!;
+const mobileNavRoot = document.createElement('nav');
+mobileNavRoot.className = 'mobile-nav';
+mobileNavRoot.setAttribute('aria-label', '主要导航');
+document.body.append(mobileNavRoot);
 let view = 'home', chosenProfile: Profile|null = null, current: Session|null = null, journal: Session[] = [], storageError = '', pendingImport: {sessions: Session[]; favorites: string[]; prayers:Prayer[]}|null = null, focused = false;
 let backupOpen = false;
 let bookOpenedAt = 0;
@@ -36,6 +40,7 @@ let theme: 'light'|'dark' = 'light';
 let largeText = false;
 let lastBackupAt = '';
 let backupReminderDismissed = false;
+let storagePersistence: 'granted'|'not-granted'|'unsupported' = 'unsupported';
 let wakeLock: WakeLockSentinel|null = null;
 const today = new Date();
 let calendarYear = today.getFullYear(), calendarMonth = today.getMonth(), calendarDay = localDate(today.toISOString());
@@ -61,6 +66,10 @@ async function load(){
     const backup = await readSetting<{lastBackupAt?: string; dismissed?: boolean}>('backup');
     lastBackupAt = backup?.lastBackupAt ?? '';
     backupReminderDismissed = backup?.dismissed === true;
+    if (navigator.storage?.persist) {
+      try { storagePersistence = await navigator.storage.persist() ? 'granted' : 'not-granted'; }
+      catch { storagePersistence = 'not-granted'; }
+    }
     applyAppearance();
   } catch { storageError='无法读取本地存储。请检查浏览器存储权限。'; }try{const response=await fetch('./bible/cuvs.json');if(!response.ok)throw new Error('本地文件读取失败');const data=await response.json();bibleBooks=data.books as BibleBook[];}catch{bibleLoadError='请重新加载应用，或检查本地和合本数据文件。';}render();}
 const stamp=()=>new Date().toISOString();
@@ -85,12 +94,12 @@ function calendar(){
     const day = localDate(new Date(calendarYear, calendarMonth, i + 1).toISOString());
     const count = counts.get(day);
     const devotionMark = count?.saved ? '<i class="saved"></i>' : count?.draft ? '<i class="draft"></i>' : '';
-    const due = todayItems(prayers, day);
-    const done = due.filter(p => p.days.includes(day));
+    const dateSpecific = prayers.filter(p => !p.archived && p.frequency === '当天' && p.until === day);
     const prayedBefore = prayers.some(p => p.days.includes(day));
-    const prayerMark = due.length ? (done.length === due.length ? '<i class="prayed"></i>' : '<i class="prayed-draft"></i>') : prayedBefore ? '<i class="prayed"></i>' : '';
+    const hasUnprayedDateSpecific = dateSpecific.some(p => !p.days.includes(day));
+    const prayerMark = hasUnprayedDateSpecific ? '<i class="prayed-draft"></i>' : prayedBefore ? '<i class="prayed"></i>' : '';
     const devotionLabel = count?.saved ? `灵修 ${count.saved} 段` : count?.draft ? `灵修 ${count.draft} 段草稿` : '灵修无记录';
-    const prayerLabel = due.length ? `祷告 ${done.length}/${due.length} 项` : prayedBefore ? '祷告有记录' : '祷告无事项';
+    const prayerLabel = prayedBefore ? '祷告有记录' : dateSpecific.length ? '祷告有待办' : '祷告无事项';
     return `<button data-calendar-day="${day}" class="${day === calendarDay ? 'selected' : ''} ${day === localDate(stamp()) ? 'today' : ''}" aria-label="${day}，${devotionLabel}，${prayerLabel}，查看当天笔记">
       ${i + 1}<span class="day-marks" aria-hidden="true">${devotionMark}${prayerMark}</span></button>`;
   });
@@ -281,8 +290,10 @@ function journalPage() {
     days.set(day, entries);
   }
   const savedCount = journal.filter(s => s.status === 'saved').length;
+  const activePrayerCount = prayers.filter(p => !p.archived).length;
+  const backupItemCount = savedCount + activePrayerCount;
   return `${heading}
-    ${savedCount >= 7 && !lastBackupAt && !backupReminderDismissed ? `<div class="backup-nudge" role="status"><p>你的笔记只保存在这台设备上，已有 ${savedCount} 段已保存的操练还没有导出过备份。</p><div><button class="dark-button" data-action="backup">导出备份</button><button class="text-button" data-action="dismiss-backup-reminder">不再提醒</button></div></div>` : ''}
+    ${backupItemCount >= 7 && !lastBackupAt && !backupReminderDismissed ? `<div class="backup-nudge" role="status"><p>你的记录只保存在这台设备上，已有 ${savedCount} 段已保存的操练和 ${activePrayerCount} 项祷告事项还没有导出过备份。</p><div><button class="dark-button" data-action="backup">导出备份</button><button class="text-button" data-action="dismiss-backup-reminder">不再提醒</button></div></div>` : ''}
     <div class="filter-bar journal-filters" aria-label="筛选灵修笔记">
       <label class="journal-filter-method">操练方法<select data-filter="journalProfile">${selectOptions(
         [...labels].map(([value, label]) => ({value, label})), journalFilters.profile, '全部'
@@ -447,8 +458,9 @@ function render() {
     : view === 'ended' ? endedPage() : chapterPage();
   app.innerHTML = `<div class="app-shell">${nav()}
     <main class="main ${view === 'session' && focused ? 'focus-mode' : ''}">${content}</main>
-    <nav class="mobile-nav">${navButtons()}</nav>${backupOpen ? backupModal() : ''}${openExample ? exampleModal() : ''}
+    ${backupOpen ? backupModal() : ''}${openExample ? exampleModal() : ''}
   </div>`;
+  mobileNavRoot.innerHTML = navButtons();
   void syncWakeLock();
 }
 
@@ -607,7 +619,7 @@ function backupModal() {
       <span>文件含 ${pendingImport.sessions.length} 段记录、${pendingImport.prayers.length} 个祷告事项、${pendingImport.favorites.length} 项收藏。相同记录会跳过；同 ID、不同内容的记录会各自保留。</span>
       <button class="dark-button" data-action="confirm-import">确认导入</button>
     </div>` : ''}
-    <div class="storage-note">清除浏览器数据可能删除笔记。${storageError ? `<p role="alert">${esc(storageError)}</p>` : ''}</div>
+    <div class="storage-note">${storagePersistence === 'granted' ? '浏览器已标记此站点数据为持久存储。' : storagePersistence === 'not-granted' ? '浏览器未授予持久存储；定期导出 JSON 备份可避免本机数据清理后无法恢复。' : '此浏览器未提供持久存储状态；定期导出 JSON 备份可避免本机数据清理后无法恢复。'}${storageError ? `<p role="alert">${esc(storageError)}</p>` : ''}</div>
     <button class="text-button danger" data-action="delete-all">删除此设备上的全部笔记</button>
   </section></div>`;
 }
@@ -1075,7 +1087,7 @@ async function handleClick(el: HTMLElement) {
   }
 }
 
-app.addEventListener('click', async event => {
+document.body.addEventListener('click', async event => {
   const element = (event.target as HTMLElement).closest<HTMLElement>('button');
   if (!element || element.matches('button[type="submit"]') || busy) return;
   busy = true;
@@ -1179,5 +1191,4 @@ document.addEventListener('visibilitychange', () => {
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => void navigator.serviceWorker.register('./sw.js').catch(() => {}));
 }
-if ('storage' in navigator && navigator.storage.persist) void navigator.storage.persist().catch(() => false);
 void load();
