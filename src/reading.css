@@ -536,6 +536,7 @@ html.large-text .scripture-quote{font-size:1.3rem}
 [data-theme="dark"] .example-card { background:#2e2836; }
 [data-theme="dark"] .example-card:hover { background:#38303f; }
 [data-theme="dark"] .example-actions { background:#2a2431; }
+[data-theme="dark"] .example-modal .modal-close { z-index:4; color:var(--ink); background:#2a2431; border-radius:50%; }
 @media(max-width:600px){
   .example-scrim { padding:12px; }
   .example-modal { max-height:calc(100vh - 24px); max-height:calc(100dvh - 24px); }
@@ -544,3 +545,50 @@ html.large-text .scripture-quote{font-size:1.3rem}
   .example-actions { padding:12px 20px calc(14px + env(safe-area-inset-bottom)); }
   .example-actions .dark-button { min-width:0; }
 }
+
+/* Compact journal filters and a denser method catalog. */
+.journal-filters .journal-filter-method { flex:1 1 14rem; }
+.journal-filters .journal-filter-date { flex:0 1 12rem; min-width:0; }
+.journal-filters .journal-filter-date input { width:100%; min-width:0; max-width:100%; }
+.method-catalog { max-width:1100px; grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr)); gap:.75rem; }
+.method-catalog .method-card { padding:1rem; }
+.method-catalog .method-card-main { padding:0; min-height:0; gap:.55rem; }
+.method-catalog .method-card-title { font-size:1.12rem; }
+.method-catalog .method-card-description { font-size:.9rem; line-height:1.6; }
+.method-catalog .method-card-tags { gap:.3rem; }
+.method-catalog .method-card-tags > span { padding:.18rem .42rem; font-size:.72rem; }
+.calendar-footer > span { display:flex; flex-wrap:wrap; align-items:center; gap:.9rem; }
+.calendar-legend-group { display:inline-flex; align-items:center; gap:.28rem; white-space:nowrap; }
+.calendar-footer .legend-dot { width:8px; height:8px; margin-left:.1rem; }
+.modal-close { z-index:4; width:44px; height:44px; display:grid; place-items:center; }
+@media(max-width:949px) and (min-width:601px) { .method-catalog { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:600px) {
+  .method-catalog { grid-template-columns:1fr; gap:0; }
+  .journal-filters .journal-filter-method,.journal-filters .journal-filter-date { flex:1 1 calc(50% - .4rem); min-width:0; }
+  .calendar-footer { align-items:flex-start; gap:.35rem; }
+  .calendar-footer > span { gap:.55rem; }
+}
+
+/* Keep fixed legacy colors readable against the dark theme surfaces. */
+[data-theme="dark"] .home-start h2,[data-theme="dark"] .home-recommendation,
+[data-theme="dark"] .home-favorites h2,[data-theme="dark"] .home-read h2,
+[data-theme="dark"] .home-favorites button,[data-theme="dark"] .home-reading-link span,
+[data-theme="dark"] .calendar-head h2,[data-theme="dark"] .calendar-head button,
+[data-theme="dark"] .calendar-today,[data-theme="dark"] .calendar-records h3,
+[data-theme="dark"] .calendar-records button b,[data-theme="dark"] .chapter-content,
+[data-theme="dark"] .book-detail-description,[data-theme="dark"] .filter-count,
+[data-theme="dark"] .filter-group h3,[data-theme="dark"] .method-filter-options button,
+[data-theme="dark"] .method-card-tags > span,[data-theme="dark"] .detail-tags span,
+[data-theme="dark"] .journal-day h2,[data-theme="dark"] .journal-preview,
+[data-theme="dark"] .settings-page h2 { color:var(--ink); }
+[data-theme="dark"] .calendar-weekdays,[data-theme="dark"] .calendar-footer,
+[data-theme="dark"] .calendar-records h3 small,[data-theme="dark"] .calendar-records button small,
+[data-theme="dark"] .calendar-records button span,[data-theme="dark"] .home-reading-link small,
+[data-theme="dark"] .chapter-content .lead,[data-theme="dark"] .chapter-content h3,
+[data-theme="dark"] .chapter-content h4 { color:var(--muted); }
+[data-theme="dark"] .method-filter-options button { border-color:var(--line); }
+[data-theme="dark"] .method-card-tags > span,[data-theme="dark"] .detail-tags span { background:#38303f; border-color:#51475b; }
+[data-theme="dark"] .calendar-grid button { color:var(--ink); }
+[data-theme="dark"] .home-start,[data-theme="dark"] .calendar-panel,[data-theme="dark"] .method-card { border-color:var(--line); }
+[data-theme="dark"] .calendar-grid button.selected { background:var(--accent-wash); color:var(--accent); }
+[data-theme="dark"] .settings-trigger { color:var(--accent); }

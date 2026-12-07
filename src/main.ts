@@ -16,6 +16,7 @@ let bibleLoadError='';
 const app = document.querySelector<HTMLDivElement>('#app')!;
 let view = 'home', chosenProfile: Profile|null = null, current: Session|null = null, journal: Session[] = [], storageError = '', pendingImport: {sessions: Session[]; favorites: string[]; prayers:Prayer[]}|null = null, focused = false;
 let backupOpen = false;
+let bookOpenedAt = 0;
 let openExample: { profileId: string; exampleId: string } | null = null;
 let showLake = false;
 let endedSession: Session|null = null;
@@ -88,15 +89,15 @@ function calendar(){
     const done = due.filter(p => p.days.includes(day));
     const prayedBefore = prayers.some(p => p.days.includes(day));
     const prayerMark = due.length ? (done.length === due.length ? '<i class="prayed"></i>' : '<i class="prayed-draft"></i>') : prayedBefore ? '<i class="prayed"></i>' : '';
-    const devotionLabel = count?.saved ? `灵修已完成 ${count.saved} 段` : count?.draft ? `灵修未完成 ${count.draft} 段` : '灵修无记录';
-    const prayerLabel = due.length ? (done.length === due.length ? '祷告已完成' : `祷告未完成 ${done.length}/${due.length}`) : prayedBefore ? '祷告已完成' : '祷告无事项';
+    const devotionLabel = count?.saved ? `灵修 ${count.saved} 段` : count?.draft ? `灵修 ${count.draft} 段草稿` : '灵修无记录';
+    const prayerLabel = due.length ? `祷告 ${done.length}/${due.length} 项` : prayedBefore ? '祷告有记录' : '祷告无事项';
     return `<button data-calendar-day="${day}" class="${day === calendarDay ? 'selected' : ''} ${day === localDate(stamp()) ? 'today' : ''}" aria-label="${day}，${devotionLabel}，${prayerLabel}，查看当天笔记">
       ${i + 1}<span class="day-marks" aria-hidden="true">${devotionMark}${prayerMark}</span></button>`;
   });
   return `<section class="calendar-panel"><div class="calendar-head"><h2>灵修日历</h2><div><button data-calendar="prev" aria-label="上个月">‹</button><strong>${calendarYear}年${calendarMonth+1}月</strong><button data-calendar="next" aria-label="下个月">›</button></div></div>
     <div class="calendar-weekdays">${['一','二','三','四','五','六','日'].map(x=>`<span>${x}</span>`).join('')}</div>
     <div class="calendar-grid">${Array(offset).fill('<span></span>').join('')}${cells.join('')}</div>
-    <div class="calendar-footer"><span><i class="legend-dot saved"></i> 灵修完成　<i class="legend-dot draft"></i> 灵修未完成　<i class="legend-dot prayed"></i> 祷告完成　<i class="legend-dot prayed-draft"></i> 祷告未完成</span><button class="calendar-today" data-calendar="today">回到今天</button></div>
+    <div class="calendar-footer"><span><span class="calendar-legend-group">灵修 <i class="legend-dot draft"></i><i class="legend-dot saved"></i></span><span class="calendar-legend-group">祷告 <i class="legend-dot prayed-draft"></i><i class="legend-dot prayed"></i></span></span><button class="calendar-today" data-calendar="today">回到今天</button></div>
     </section>`;
 }
 function home() {
@@ -283,10 +284,10 @@ function journalPage() {
   return `${heading}
     ${savedCount >= 7 && !lastBackupAt && !backupReminderDismissed ? `<div class="backup-nudge" role="status"><p>你的笔记只保存在这台设备上，已有 ${savedCount} 段已保存的操练还没有导出过备份。</p><div><button class="dark-button" data-action="backup">导出备份</button><button class="text-button" data-action="dismiss-backup-reminder">不再提醒</button></div></div>` : ''}
     <div class="filter-bar journal-filters" aria-label="筛选灵修笔记">
-      <label>操练方法<select data-filter="journalProfile">${selectOptions(
+      <label class="journal-filter-method">操练方法<select data-filter="journalProfile">${selectOptions(
         [...labels].map(([value, label]) => ({value, label})), journalFilters.profile, '全部'
       )}</select></label>
-      <label>日期<input type="date" data-filter="journalDate" value="${esc(journalFilters.date)}"></label>
+      <label class="journal-filter-date">日期<input type="date" data-filter="journalDate" value="${esc(journalFilters.date)}"></label>
       ${journalFilters.date || journalFilters.profile ? '<button class="outline-button" data-action="clear-journal-filters">清除筛选</button>' : ''}
     </div>
     <p class="journal-tools" aria-live="polite">${matching.length} 段操练</p>
@@ -901,9 +902,9 @@ async function handleClick(el: HTMLElement) {
   }
   if (filterKind && filterValue) {const set=filterKind==='活动'?selectedActivities:filterKind==='主题'?selectedFocus:selectedScope;set.has(filterValue)?set.delete(filterValue):set.add(filterValue);render();return;}
   if (nextView && await persist()) navigate(nextView);
-  if (bookOpen) navigate(`book-${bookOpen}`);
+  if (bookOpen) { bookOpenedAt = Date.now(); navigate(`book-${bookOpen}`); }
   if (methodOpen) navigate(`method-${methodOpen}`);
-  if (resourceChapter || chapter) openResource(resourceChapter ?? chapter!, resourceAnchor);
+  if ((resourceChapter || chapter) && Date.now() - bookOpenedAt > 500) openResource(resourceChapter ?? chapter!, resourceAnchor);
   if (open && await persist()) openSession(open);
   if (profile) {
     const definition = profiles.find(p => p.id === profile);
