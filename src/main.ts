@@ -490,7 +490,9 @@ async function start(profile: Profile, preset?: Preset) {
 async function startFromExample(profile: Profile, example: FullExample) {
   const range = parseReference(example.scriptureRef);
   const now = stamp();
-  chosenProfile = profile;
+  const preset = example.presetId ? profile.presets?.find(item => item.id === example.presetId) : undefined;
+  const steps = preset ? preset.steps : profile.steps;
+  chosenProfile = preset ? {...profile, steps: preset.steps} : profile;
   focused = false;
   sessionReturn = view;
   const notes = Object.create(null) as Record<string, string>;
@@ -502,7 +504,8 @@ async function startFromExample(profile: Profile, example: FullExample) {
     showAllPrompts: !!profile.showAllPrompts, profileLayout: profile.layout,
     scriptureRequirement: profile.scripture, scripture: example.scriptureRef,
     passageRange: range, passageText: passageText(range),
-    notes, status: 'draft', promptSnapshot: profile.steps.map(step => structuredClone(step)),
+    notes, status: 'draft', promptSnapshot: steps.map(step => structuredClone(step)),
+    ...(preset ? {presetId: preset.id, presetTitle: preset.title} : {})
   };
   view = 'session';
   sessionDirty = true;
@@ -617,7 +620,8 @@ function exampleModal() {
   const range = ex.scriptureRef ? parseReference(ex.scriptureRef) : undefined;
   const scripture = range ? passageText(range) : '';
   const steps = ex.notes.map((note, index) => {
-    const step = p.steps.find(s => s.id === note.stepId);
+    const step = p.steps.find(s => s.id === note.stepId)
+      ?? p.presets?.flatMap(preset => preset.steps).find(s => s.id === note.stepId);
     const lines = note.text.split('\n').map(line => {
       const mark = line.indexOf('：');
       return mark > 0 ? `<p><b>${esc(line.slice(0, mark))}</b>${esc(line.slice(mark))}</p>` : `<p>${esc(line)}</p>`;
