@@ -4,7 +4,8 @@
 
 - 司布真每日灵修的正文与经文引句字号已对齐《Prayer》章节伴读。桌面采用 1.125rem，手机采用 1.03rem，使用相同的无衬线字体及约 1.9 行距。手机 390px 浏览器已检查，正文默认展开，阅读密度与伴读一致。
 - Node 26.13.1 arm64 下 `npm test` 32/32 通过，`npm run build` 通过并更新 Service Worker 缓存版本，`git diff --check` 通过。Vite 仍提示主 JS chunk 约 1.11 MB。
-- 本轮准备将当前 V2 应用及先前已开始的可选账号同步代码一并纳入版本，发布仅限 Firebase Hosting 静态文件，不发布 Firestore 规则或数据。提交、Hosting 发布及远端推送结果待补记。
+- 本轮将当前 V2 应用和现存的可选账号同步实现一并纳入提交 `63031c4`，推送到 `origin/main` 成功。Firebase Hosting 发布成功，地址为 `https://devotional-517204.web.app`，仅发布 `dist/` 的 20 个静态文件，没有部署 Firestore 规则或数据。线上 HTTP 返回 200。
+- 部署与推送前的 Node 26.13.1 arm64 验证为 `npm test` 32/32 通过、`npm run build` 成功、`git diff --check` 通过。Vite 有主 JS chunk 约 1.11 MB 的体积提示。工作区仍有未提交的 `.firebase/`、预览目录和设计截图文件，它们没有纳入提交。
 
 # Latest handoff — 2026-12-15 · Spurgeon 早晚灵修资料接入
 
