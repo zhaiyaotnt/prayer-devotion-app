@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 
 // The app shell is served cache-first (see public/sw.js), so an installed
 // PWA only picks up a new version when sw.js itself changes. This stamps the
@@ -24,6 +25,8 @@ function buildId() {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const distSw = new URL('../dist/sw.js', import.meta.url);
   const source = readFileSync(distSw, 'utf8');
-  writeFileSync(distSw, stampSw(source, buildId()));
+  // The same commit can ship different bundles when built from a working tree.
+  const shellHash = createHash('sha256').update(readFileSync(new URL('../dist/index.html', import.meta.url))).digest('hex').slice(0, 12);
+  writeFileSync(distSw, stampSw(source, `${buildId()}-${shellHash}`));
   console.log('stamp-sw: dist/sw.js stamped');
 }

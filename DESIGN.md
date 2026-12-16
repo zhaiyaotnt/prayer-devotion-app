@@ -1,5 +1,7 @@
 # Personal Devotional App — MVP
 
+> 2026-12-08 更新：原 MVP 的纯本地、无账号范围已由 `PRODUCT_CONTEXT.md` 中的可选 Google 登录与 Firestore 同步决定取代。下文保留为原始设计记录。
+
 ## Product
 A Chinese-first, scripture-centered, practice-oriented personal devotional PWA. Home plus three independent modules: 书斋 Library, 属灵操练 Practices, 灵修笔记 Journal.
 

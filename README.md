@@ -2,6 +2,12 @@
 
 Chinese-first, local-first devotional PWA MVP.
 
+## Optional cloud account (in development)
+
+The guest mode continues to use the original `jing-shi-local` IndexedDB database. A signed-in Google user gets a separate device database named for their Firebase UID, plus copies of sessions, prayer items, and favorites in Cloud Firestore under `users/{uid}`. Cloud Security Rules restrict client access to that UID. The account's local copy supports offline use; queued Firestore writes are sent when connectivity returns. Operators with GCP project access can read cloud records. Guest records are never uploaded automatically; the signed-in Settings page offers an explicit import.
+
+The Firebase project is `devotional-517204`. Copy `.env.example` to `.env.local` and provide the Firebase Web App config, then run the normal build script. `.env.local` is ignored. `firebase.json` and `firestore.rules` describe Hosting and the per-user database rules. Do not deploy the new build until Auth, rules, and a two-device login test pass. Moving from the GitHub Pages origin to Firebase Hosting creates a new browser storage origin; export the existing JSON backup on the old site and import it on the new site when the user provides it.
+
 ## Run locally
 
 An Apple silicon Node 26 installation is available at `~/.local/opt/node-v26.13.1-darwin-arm64`. The Codex shell may not include it in `PATH`; prepend it before using npm:

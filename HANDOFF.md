@@ -1,5 +1,165 @@
 # Session Handoff
 
+# Latest handoff — 2026-12-15 · 灵修正文排版对齐 Prayer
+
+- 司布真每日灵修的正文与经文引句字号已对齐《Prayer》章节伴读。桌面采用 1.125rem，手机采用 1.03rem，使用相同的无衬线字体及约 1.9 行距。手机 390px 浏览器已检查，正文默认展开，阅读密度与伴读一致。
+- Node 26.13.1 arm64 下 `npm test` 32/32 通过，`npm run build` 通过并更新 Service Worker 缓存版本，`git diff --check` 通过。Vite 仍提示主 JS chunk 约 1.11 MB。
+- 本轮准备将当前 V2 应用及先前已开始的可选账号同步代码一并纳入版本，发布仅限 Firebase Hosting 静态文件，不发布 Firestore 规则或数据。提交、Hosting 发布及远端推送结果待补记。
+
+# Latest handoff — 2026-12-15 · Spurgeon 早晚灵修资料接入
+
+- 资源页新增一本《清晨甘露与夜间甘露》，来源为 Common Weal Press Modern English v1.1。该版官网标注 CC0 1.0。通过来源 EPUB 导入 366 个日期、清晨/夜间各一篇，共 732 篇，覆盖 2 月 29 日。每篇保留原始英文经节、规范化中文引用、开篇经文引句及完整灵修段落。版本、许可、来源 URL 与 EPUB SHA-256 见 `src/SPURGEON_SOURCE.md`。
+- 资源详情提供清晨/夜间切换和日期选择。正文默认展开，字号桌面 17px、手机 16px，采用更宽松的行距。Session 经文来源分别列出清晨甘露与夜间甘露，选择后通过现有解析器加载本地和合本经文正文，保留自定义经文和 New Morning Mercies。原有方法操练步骤未修改。完整正文由 PWA 缓存的同源静态 JSON 按需载入，不使用后端或外部运行时 API。
+- New Morning Mercies 卡片图片框调整到与《Prayer》一致的桌面 204×277、手机 117×169，并裁掉出版社商品照四周留白以放大封面主体。司布真 CC0 封面已随应用本地打包并列入 SW 壳缓存。
+- 增加 EPUB 导入脚本和数据测试。项目 Node 26.13.1 arm64 的 `npm test` 通过 31/31，`npm run build` 成功，`git diff --check` 通过。全量脚本检查所有 747 个可选经文范围在和合本章节与节数内。Build 仍提示 JS chunk 大于 500 kB，当前主包约 1.11 MB。
+- 浏览器已实看桌面与 390px 手机资源卡，确认 NMM 封面主体和《Prayer》显示尺寸接近。详情页确认正文默认展开，早晚切换与 2024-02-29 夜间索引正常。Session 确认清晨甘露载入路得记 1:14、夜间甘露载入以赛亚书 54:11 和对应本地经文正文。临时隔离预览地址 `http://127.0.0.1:5182/` 完成检查后已关闭。原本地开发服务器 `npm run dev -- --host 127.0.0.1 --port 5179` 继续运行。未部署。
+- 下一步为按需重新核对 CC0 发行包或未来修订版本，再考虑生产发布。New Morning Mercies 封面仍由 Crossway 静态站点远程提供，离线时可能不可见。
+
+
+# Latest handoff — 2026-12-15 · 每日灵修卡片与详情去重
+
+- 每日灵修资源卡现在显示 Crossway 商品页上的 New Morning Mercies 官方封面图（远程图片）；窄屏资源页实看封面正常，卡片比例和《Prayer》相近。
+- 详情页移除重复日期标题、重复经文来源摘要及重复的正文提醒；作者只在副标题出现，日期由单一日期选择器呈现，每条来源经节只显示一次，并保留一处简短的原书阅读说明。空日期仍明确提示无索引且不替换日期。
+- `npm test` 通过 28/28，`npm run build` 通过（含 TypeScript 与 SW stamp），`git diff --check` 通过。本地 Vite `http://127.0.0.1:5179/` 仍运行；窄屏资源卡已目视检查，详情交互未单独目视验证。未部署。
+- 封面资源托管在 Crossway 静态站点，离线时图片可能不可用；Crossway 商品页来源：https://www.crossway.org/books/new-morning-mercies-tru-2/ 。后续可核实媒体包的图片使用条款，再决定是否打包本地。
+
+
+# Latest handoff — 2026-12-15 · V2 daily devotional index integration
+
+- Added the user-provided `new_morning_mercies_for_further_reading.csv` as runtime data in `src/new_morning_mercies_index.json`. It covers all 366 calendar dates, including leap day. Same-day passages are separate selectable candidates; the original CSV reference string is retained. The app includes reference data only, not devotional prose.
+- Extended the existing passage parser for whole chapters and chapter ranges, resolved against bundled CUVS. Unparseable/out-of-bounds citations remain visible and are not truncated. The 06-15 CSV row's printed reference ends at verse 28; the user corrected the app index to `使徒行传 3:11-26`, retaining the printed reference and documenting the correction.
+- The resource page keeps Keller under “灵修指南” and adds “每日灵修” with a date detail view. All 15 methods are grouped into six sections with scripture fit and source policy. Session defaults to custom scripture, offers the real daily references where policy permits, keeps optional no-scripture selection, restores the prior custom range when switching back, and snapshots the adopted source/date. Journal cards and Session show source metadata; JSON/cloud retain added fields and Markdown export includes the source.
+- Added tests for all 366 dates, unique coverage, leap-day lookup, compound references, method classification, policies, Psalm constraints, source metadata compatibility, and no fallback for invalid dates. Simplified the Home devotion detail to show only the resumed method or a short completion state; removed its duplicate completion meter. Updated home-resume assertions accordingly.
+- Node 26 ARM64: `npm test` passed 28/28; `npm run build` passed with the existing Vite large-chunk advisory; `git diff --check` passed. Desktop browser at `http://127.0.0.1:5180/` verified 2026-12-15 → Ephesians 1 loads CUVS Ephesians 1:1–23, daily/custom switching, origin persistence, and Journal source display; test data was deleted. Current Home at `http://127.0.0.1:5179/` now shows “继续灵修 · 路德四重默想法” without repeated counts/progress. The Vite dev server is left running with `npm run dev -- --host 127.0.0.1 --port 5179`. Mobile viewport and installed iOS PWA remain unverified.
+- Next: verify mobile viewport and iOS PWA when available, and deploy only if separately requested. No production deployment was performed.
+
+
+## 灵修笔记删除按钮简化（已部署）
+
+- 笔记列表原来的紫色「⋮ 更多」菜单改成简洁的 ×。点击后使用确认弹窗，确认删除才沿用现有 IndexedDB/同步队列删除流程，取消不改记录。
+- Node 26.13.1 arm64 `npm run build` 和 `git diff --check` 通过。Firebase CLI 发布 `dist/` 18 个文件成功至 `https://devotional-517204.firebaseapp.com/`；没有部署 Firestore 规则或数据。线上打开笔记页确认入口正常，但访客库没有笔记，无法目视检查记录卡及触发确认弹窗。下一步：在有笔记的账号下实点 ×，确认弹窗取消和确认两条路径。
+
+## 首页继续灵修状态与进度（已部署）
+
+- 首页按设备本地日期汇总灵修记录：未完成优先续写最近编辑的一条，显示已完成/总数；多条未完成时说明剩余数量。当天有记录但没有未完成项时仍显示完成进度，点击可去方法页开始另一项；当天无记录时点击直接去方法页并清空方法筛选。移除了“无草稿时继续灵修却默认路德”的误导路径。
+- Node 26.13.1 arm64 `npm run build` 通过（TypeScript、Vite、SW stamp），`git diff --check` 通过。Firebase CLI 部署 `dist/` 18 个文件成功，Hosting URL `https://devotional-517204.firebaseapp.com/`；未部署 Firestore 规则或数据。线上打开首页确认显示「继续灵修 · 选择一个方法开始」及新主页。未运行测试（本任务未要求）。未用有记录的账号验证进度分支，也未完成手机/iOS 视觉验收。下一步：用户可在已打开的线上页查看无当日记录分支；有当日草稿/已完成记录时用自己的账号查看进度，再用 iPhone 主屏幕版复核。
+
+## 首页灵修入口、编辑焦点与笔记卡菜单（本地，未部署）
+
+- 首页只续写按设备本地日期归入今天的未完成记录；没有则「继续灵修」打开未筛选的方法库。云端记录及设置回调仍更新数据，但不替换正在使用的灵修编辑器，避免自动保存后输入框失焦。笔记卡右上角改为带边框和文字的「⋮ 更多」按钮。
+- 项目 Node 26 `npm test && npm run build` 成功，22/22。复用 `vite --host 127.0.0.1 --port 5179 --strictPort`（http://127.0.0.1:5179/），访客首页无当日草稿，实际点「继续灵修」显示全部 15 种方法。内置浏览器无法生成截图；未目测菜单位置或验证 iOS 键盘。下一步：部署后用已登录的 iPhone 主屏幕应用连续中文输入跨过多次自动保存，并检查卡片菜单。
+
+## 正式站：手机布局、祷告完成按钮与 PWA 自动更新已发布
+
+- 项目 Node 26 `npm test && npm run build` 成功，20/20。Hosting API 仅发布 dist 的 18 个文件，活动 release `1796797705983000`，version `1bb3a8eaa322e5c9`；未部署 Firestore 规则或个人备份。
+- https://devotional-517204.firebaseapp.com/ 初开仍是「继续祷告 · 5/5」，刷新后确认为可点的「祷告完成 · 5/5」，12/6 日历也不再报部分完成 4/5。未改线上事项测试新增。截图不可用；内置浏览器有通知权限 ACL 提示。下一步用现有 iPhone 主屏幕图标复核更新、横拖、日期框和键盘缩放。
+
+## 手机布局与首页祷告按钮（本地，未部署）
+
+- 资源卡不再使用超出手机页面的负边距；限制横向回弹，保留纵向滚动和手势缩放。笔记日期框收窄；祷告表单使用可收缩的单列布局，手机输入字号至少 16px。
+- 首页按当天清单计算按钮文案，完成后仍可打开并添加事项。覆盖 5/5 完成 → 5/6 继续 → 6/6 完成。
+- 项目 Node 26 `npm test` 20/20，`npm run build` 成功。复用 `vite --host 127.0.0.1 --port 5179 --strictPort`（http://127.0.0.1:5179/）打开首页并切到笔记，确认日期控件存在；截图未能生成，未验证桌面/手机视觉边界或 iOS 键盘行为。下一步：iPhone 主屏幕真机复核横向拖动、日期框和输入焦点。
+
+## 主屏幕 PWA 自动更新：本地实现，未部署
+
+- 启动、回到前台及恢复联网会检查 SW。完整新版接管后自动刷新一次；灵修编辑、未提交祷告表单、备份与写入操作期间延后刷新。安装新 shell 时绕过旧 HTTP 缓存，下载失败继续使用已安装版。
+- 项目 Node 26 `npm test` 19/19，`npm run build` 成功。更新事件用模拟生命周期测试，未做浏览器跨版本或 iOS 真机验证。部署后旧客户端首次过渡可能需要联网完全退出再打开；之后用两次不同版本验证主屏幕自动更新，无需删除图标。
+
+## 正式站：12/6 二次修复已发布，线上完成数仍待排查
+
+- Node 26 `npm test` 17/17，`npm run build` 成功；Hosting API 仅发布 `dist/` 18 个文件，确认活动 release `1796795349957000`、version `0d9a1abd238e1b98`。未发布规则或修改个人记录。
+- 正式站 https://devotional-517204.firebaseapp.com/ 可打开；内置浏览器刷新后仍读到 12/6 日历为「祷告部分完成 4/5」，尚不能确认原问题解决。未确认该客户端实际加载的 JS 版本；诊断有通知权限错误，截图不可用，未做手机验收。下一步先核对客户端资源版本，再查 12/6 清单实际计入哪一项。
+
+## 12/6 历史清单二次修复：本地验收，未部署
+
+- Node 26 `npm test` 17/17，`npm run build` 成功。回归覆盖明确起始日及无起始日旧事项：历史日不早于首次勾选证据，保留实际勾选，不改写旧数据。
+- 复用 `vite --host 127.0.0.1 --port 5179 --strictPort`，在 http://127.0.0.1:5179/ 本地访客环境实点：日历 12/6 → 灵修日期 12/6 → 祷告日期 12/6；创建并勾选本地测试事项，从 12/8 点最近祷告 12/6 → 标题和日期切回 12/6，显示 1/1。截图未生成，未验证手机；控制台有通知权限 ACL 错误。本次未发布或修改线上数据。
+- 当前应用用 Google 登录、Firestore 按 UID 隔离，没有邮箱邀请名单。本次未改权限或添加用户。下一步将二次修复部署到 Hosting 后复核手机。
+
+## 正式站：最近祷告与新增事项起始日修复已部署
+
+- 在项目 Node 26 下执行 `npm test`（16/16）和 `npm run build` 成功。构建的 SW 版本加入入口 HTML 摘要，同一提交下打包不同 JS/CSS 也会触发更新。
+- 仅通过 Hosting API 发布 `dist/` 的 18 个文件，确认活动 release `1796794676944000`、version `c9034192cd13af8e`。未修改 Firestore 规则或迁移旧事项。
+- 已打开 https://devotional-517204.firebaseapp.com/ 并读到已登录首页和导航；截图未生成，未验证手机历史日期点击。下一步：手机重新打开正式站，在笔记 → 祷告清单点开最近祷告的历史日期。
+
+## 本地更新：起始日自动记录，不再手选（未上线）
+
+- 近期及长期事项从创建时的本地日期起生效，编辑保留原起始日；移除管理表单的起始日期控件，旧数据不猜测补填。
+- 使用项目 Node 26 执行 `npm test`（16/16）及 `npm run build` 通过；本次未做浏览器或手机实测。下一步部署后在手机核对历史清单。
+
+## 本地修复：最近祷告与事项起始日期（未上线）
+
+- 笔记中的祷告清单按所选日期渲染；新建近期／长期事项从创建当天生效。旧事项不推算起始日期，可在管理页补填；实际勾选记录保留。
+- Node 26 下 `npm test` 15/15、`npm run build` 通过。复用 http://localhost:5179/，已进入访客的笔记 → 祷告清单；无历史数据，未实点最近祷告。截图失败，未验证手机布局；未改线上数据。下一步部署后用手机点历史日期复核。
+
+## Firebase Hosting：完整正式版已上线，取代只读验证页
+
+- 用户确认随站内容的公开发布许可。Node 26 arm64 下 `npm test` 13/13、`npm run build` 通过（JS 体积警告）。仅将 `dist/` 的 18 个文件通过 Hosting API 发布，未部署数据库规则或备份。线上 release `1796793351146000`，version `0cac7722a9d41a96`。
+- 已打开 https://devotional-517204.firebaseapp.com/ ，读到已登录首页、继续灵修、4 项祷告事项和四栏导航。诊断有一条通知权限 ACL 错误；截图未生成，未验证视觉布局、手机安装或离线使用。下一步用手机刷新同址核对笔记和清单，不必导入。
+
+## Firebase Hosting：只读同步验证页已上线（不是完整版）
+
+- 用户选择公开同步验证版。已将 `output/sync-check/` 的 HTML 和单一 JS 文件通过 Hosting API 发布到 https://devotional-517204.firebaseapp.com/ ，release `1796793183541000`。未发布 `dist/`、个人备份、伴读、封面或经文文件；未改 Firestore 规则或资料。
+- 已比对活动 Firestore 规则与项目文件一致，确认站点域名获 Auth 授权；未用其他账号做运行时拒绝测试。页面只从服务器读取当前账号的灵修记录和祷告清单，显示数量及可展开的标题。
+- Node 26 下 `npm test` 13/13，`npm run build` 和 `./node_modules/.bin/vite build --config sync-check/vite.config.ts` 通过。线上浏览器读到「尚未登录」及 Google 登录按钮；截图不可用，未验证视觉布局或手机登录。下一步在第二台设备用同一账号登录，不导入备份，核对 5 条记录与 4 项祷告。
+
+
+## 正式发布评估：尚未部署
+
+- 已核对 README 发布门槛与工作区状态。已有本地登录与云端 ID 核对记录，但尚无两台设备同账号同步验收、线上规则拒绝未授权读取的验证或内容公开再分发授权确认。本轮未重跑构建、未改云端。
+
+## 导入后已从 Firestore 核对
+
+- 用户报告完成导入。对 `devotional-517204` 默认数据库作只读查询：根目录备份的 5/5 个灵修记录文档 ID 和 4/4 个祷告事项 ID 均在同一用户路径下匹配。核对范围为 ID，未逐字段比对正文；无需重复导入。
+
+## 本地登录回报：备份尚待导入
+
+- 用户报告已登录。Eury 内置浏览器打开 `http://localhost:5179/`，首页按钮仍为「访客，打开设置」，截图未生成。没有在访客库导入，也没有验证云端读回。请在实际显示已登录账号的浏览器中通过设置 → 备份与恢复合并导入根目录 JSON，再核对云端数据。
+
+## Google 登录被拦截：已修正本地回调域名
+
+- 控制台加载完毕后确认 Google 为 Enabled，`localhost` 已获授权。把 `.env.local` 和 `.env.example` 中 authDomain 从 web.app 改为项目默认 firebaseapp.com。未看到用户错误页的具体 OAuth 错误码，尚不能确认根因。
+- Node 26 下 `npm test` 13/13、`npm run build` 通过；未部署，未导入数据。下一步在 `http://localhost:5179` 刷新后发起新登录；若仍被拒绝，核对错误码及请求中的 redirect_uri。
+
+## Firebase Authentication：localhost 已授权，Google 提供方待保存
+
+- 在控制台添加 `localhost`，提交后授权域名列表已显示该行。用户已确认支持邮箱，但内置浏览器未能在 Google 提供方表单选中邮箱，未保存该提供方；截图不可用。下一步手动选择支持邮箱并保存，确认 Enabled 后在 `http://localhost:5179` 用目标账号登录。未导入备份或验证真实账号持久化、Firestore 同步。
+
+## 云端实查：数据库存在，本地真实登录未就绪；备份待登录后导入
+
+- 只读查询确认 `devotional-517204/(default)` 为 `us-west1` Firestore Native；Identity Toolkit 的 `google.com` provider 查询返回 `404 CONFIGURATION_NOT_FOUND`，项目授权域名不含 `localhost`。没有修改云端配置或接受服务条款。
+- 复用 `http://localhost:5179/?cloud-check=1`，设置页文字确认访客身份及 Google 登录按钮；截图未生成，没有做视觉验收或完成真实登录。
+- 本地解析根目录 `jingshi-backup-2026-12-08.json`：schemaVersion 1，5 条灵修、4 个祷告事项、0 个收藏，两个列表各自 ID 唯一。用户选择在本地登录后导入；本轮未写云端、未导入访客库。下一步由所有者在 Firebase Authentication 启用 Google、按需接受条款，添加 `localhost` 授权域；本地登录到目标账号后再合并导入并核对云端结果。
+
+## 可选登录：本地实现构建通过，未部署
+
+- 补齐导入、祷告事项与打卡、收藏、单条和批量删除的同步路径。账号编辑与待发送记录在同一 IndexedDB 事务提交；访客没有同步队列。设置页可显示访客登录错误。切换账号后不继续先前发起的访客复制确认。祷告清单和收藏目前各为一个云端文档，多设备并发修改同一文档以最后提交为准，不是逐项合并。
+- 验证：README 的 Node 26 arm64 环境下 `npm test` 13/13、`npm run build` 和 `git diff --check` 通过。新增队列单测覆盖访客隔离、发送失败后的重新提交和旧回执保护；不是 Firebase 端到端测试。构建有单个 JS 包超过 500 kB 提示。
+- 浏览器复用已有 `vite --host 127.0.0.1 --port 5179 --strictPort`（`http://127.0.0.1:5179/?sync-check=2`），确认访客主页的灵修和祷告入口、设置页的登录按钮及本地存储说明。截图工具未能生成图片，本次不记桌面或手机视觉验收。未使用真实账号，未导入个人数据。当前 PATH 无 Firebase CLI，默认 Java 报 Bad CPU type，未运行 Auth/Firestore 模拟器集成验证。
+- 待项目所有者接受 Firebase 条款并启用 Google 登录，再用测试账号验证首次登录、两台设备写入/删除、断网重连和退出后访客隔离，再考虑部署。以下记录为历史进度。
+
+## 可选登录进度复查 · 未完成
+
+- 已接入按账号区分的待同步队列；本次仅检查状态，没有改动应用代码或部署。使用 README 指定的 Node 运行 `npm test`，现有 10 项通过；`npm run build` 未通过，`src/main.ts` 仍有 7 处旧云端接口调用。下一步将导入、祷告、收藏和删除路径迁入队列并补测访客隔离、断线重试，再验证真实账号的两设备同步。下方较早的构建通过记录不代表当前工作区可发布。
+
+## 可选 Google 登录与 Firestore 同步 · 开发中，未部署
+
+- 2026-12-08：用户建立独立 GCP 项目 `devotional-517204`，确认云端资料可由运营方凭项目权限读取；之后会提供 JSON 备份，再一次性导入指定账号的 Firestore。本轮尚未上传任何个人资料，也未部署应用。
+- GCP：已添加 Firebase，注册 Web App，创建 `us-west1` 的 Firestore Native `(default)` 数据库；`firestore.rules` 已作为 `cloud.firestore` release 部署，限制用户仅访问自己 UID 路径下的笔记与设置。Firebase Authentication 已初始化；Google 登录提供方尚未启用，因为控制台要求先接受 Firebase 服务条款，API 直接启用提供方还要求 OAuth client ID。已向用户请求同意接受条款，仍待答复。没有把新应用放进 `cfccsj-portal` 项目。
+- 本地代码：新增 Firebase SDK、`src/cloud.ts`、Firebase/Firestore/Hosting 配置；登录账号使用按 UID 分开的本机 IndexedDB 并同步到 `users/{uid}`，访客仍使用原 `jing-shi-local`；首次登录不自动上传访客数据，设置页可主动复制。灵修记录、祷告事项与收藏可同步；账号退出后切回访客资料。`.env.local` 只含 Web App 公共配置且被 Git 忽略；未创建服务器凭据。`PRODUCT_CONTEXT.md` 与 `DESIGN.md` 已标注新决定。
+- 验证：Node 26 arm64 `npm test` 10/10、`npm run build`、`git diff --check` 通过；`npm audit --omit=dev` 初见 gRPC 依赖公告，加入兼容的 patched override 后 npm install 报 0 漏洞。GCP API 再读确认 Firestore DB 与 Rules release 有效。先检查已有 Vite 监听 5173，再执行 `npm run dev -- --host 127.0.0.1 --port 5179 --strictPort`；默认沙箱绑定报 EPERM，获批准的终端路线启动成功，URL `http://127.0.0.1:5179/?login-check=1`。桌面与 390×844 手机视口目视设置页、登录入口及访客资料可见；该端口有旧 SW cache，使用查询参数绕过旧壳。未在 iOS 安装版或真实 Google 账号验证登录、跨设备及离线同步。
+- 下一步：在用户同意 Firebase 条款后完成 Google provider/OAuth 设置；用测试账号验证首登、两设备读写、离线重连、删除和退出登录，并核对 Firestore 规则。修正验证中发现的问题，再决定 Firebase Hosting 发布与 GitHub Pages origin 的备份迁移。用户提供 JSON 前不要导入个人数据。
+
+## 可选登录与云端同步 · 方案评估，尚未实施
+
+- 2026-12-08 后续澄清：用户明确接受改变原先“运营方无法读取个人笔记”的定位，不要求客户端端到端加密。目标是同一账号在不同设备登录后读取并写入同一份云端资料，未登录继续纯本地。实现方案应以云端为登录账号的权威数据源、按账号隔离；不必在第一版实现复杂的双向版本合并。保留现有离线 PWA 能力时，仍须明确离线写入恢复联网后的提交、同时修改的覆盖顺序和删除传播。首次登录的旧本机资料迁入云端应由用户明确选择。
+- 2026-12-08：用户提出可选登录：登录用户的个人资料同时保存在设备和云端 DB；不登录仍维持纯本地模式。本轮只评估，未改应用代码、未创建 GCP 资源、未部署。
+- 现状：`src/main.ts` 用 `jing-shi-local` IndexedDB 保存 session 与 settings；祷告事项目前是 settings 中的单个 `prayers` 数组，收藏同在 settings。备份为 JSON，包含 session、prayers 和收藏。删除、导入与自动保存均直接操作本地仓库，尚无同步抽象或删除标记。
+- 对照 `cfccsj-portal`：它在 GCP `cfccsj-portal` 的 `us-west1` Cloud Run 上运行；Google Identity Services 登录只给单一管理员，使用服务端会话；私有 GCS 保存目录状态，不是多用户个人数据系统。可借鉴部署和身份校验经验，不宜复用其管理员账户、GCS 数据格式或服务本身。
+- 建议方向：本应用独立 GCP/Firebase 项目，Firebase Authentication 的 Google 登录、Cloud Firestore 按 UID 分隔数据，现有 IndexedDB 继续承载离线操作并作为同步队列的基础；访客数据绝不自动上传。每条祷告事项改为独立同步记录；要有版本/删除标记、首次合并预览、账号切换隔离、同步状态与错误提示。托管优先评估 Firebase Hosting 的稳定 HTTPS origin，以便 iOS 登录重定向与 PWA 安装；现有 GitHub Pages 可在过渡期保留，但跨 origin 数据须明确迁移。
+- 隐私决定已在后续澄清：普通 Firestore 数据可由项目管理员凭 IAM 访问，用户接受此改变。发布前仍需审查书籍伴读与经文的再分发许可。
+- 验证：完成代码和 portal 文档的只读检查，并对照 Firebase 官方 Auth、Firestore 离线/Rules、Hosting 文档；未执行构建或视觉检查，因为本轮无应用功能改动。下一步先确定隐私级别及首次登录时本地数据如何并入账号，再以隔离环境实现和测试双设备、离线、退出登录与冲突/删除场景。
+
 ## 祷告清单全选与首页入口字重 · 已部署
 
 - 2026-12-06：每日祷告清单进度栏加入「全选」；一次将该日所有尚未记录的可见事项写入 IndexedDB，全部记录后按钮显示「已全选」并禁用。首页今日安排的灵修/祷告主入口标题统一为半粗体，次级事项说明仍保持常规字重。

@@ -1,5 +1,9 @@
 # Product context / final decisions
 
+## 2026-12-08 可选账号与云端资料的新决定
+
+用户要求增加可选 Google 登录。访客继续只在设备本地保存个人资料；登录用户的笔记、祷告事项和收藏同时留在设备与 GCP Firestore，同一账号在其他设备登录后读取同一份云端资料。用户明确接受运营方凭项目权限可读取云端个人资料，不再维持原先“运营方无法读取笔记”的保证。首次登录的访客资料不自动上传，由用户主动导入。旧版 MVP 的“无账号、无云端数据库”及下文相应隐私表述已被此决定取代。
+
 The project began as a companion to Timothy Keller's *Prayer*, then expanded into a personal devotional companion. The MVP app Library remains Chapter 6-centered. The user separately requested source-checked companion Markdown for Chapters 7–10; those working documents do not imply app integration or publication.
 
 - Practice-driven product, source-driven Library. Keep a book recognizable as that book: original structure, titles, order and argument. Selective coverage is fine; do not reorganize the book around our profiles. Ideally explain both theory and practical teaching where the source supports them. A resource need not produce a profile.

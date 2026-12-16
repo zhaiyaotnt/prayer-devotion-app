@@ -4,8 +4,8 @@ const CACHE_PREFIX = `jing-shi-shell:${self.registration.scope}:`;
 // handler below is cache-first, so a byte-identical sw.js means installed
 // PWAs keep serving the old shell forever.
 const CACHE = `${CACHE_PREFIX}v18`;
-const SHELL=['./','./index.html','./manifest.webmanifest','./images/day-night-48.png','./images/day-night-180.png','./images/day-night-192.png','./images/day-night-512.png','./bible/cuvs.json','./images/desk.jpg','./images/shelves.jpg','./images/lake.jpg','./images/path.jpg','./images/notebook.jpg','./images/keller-prayer.jpg'];
-self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(async cache=>{await cache.addAll(SHELL);const html=await cache.match('./index.html');if(html){const source=await html.text();const assets=[...source.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)].map(match=>match[1]).filter(path=>!/^https?:/.test(path));if(assets.length)await cache.addAll(assets);}}).then(()=>self.skipWaiting())));
+const SHELL=['./','./index.html','./manifest.webmanifest','./images/day-night-48.png','./images/day-night-180.png','./images/day-night-192.png','./images/day-night-512.png','./bible/cuvs.json','./images/desk.jpg','./images/shelves.jpg','./images/lake.jpg','./images/path.jpg','./images/notebook.jpg','./images/keller-prayer.jpg','./images/spurgeon-morning-evening-cover.jpg','./data/spurgeon_morning_evening_text.json'];
+self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(async cache=>{await cache.addAll(SHELL.map(path => new Request(new URL(path, self.registration.scope), {cache:'reload'})));const html=await cache.match('./index.html');if(html){const source=await html.text();const assets=[...source.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)].map(match=>match[1]).filter(path=>!/^https?:/.test(path));if(assets.length)await cache.addAll(assets);}}).then(()=>self.skipWaiting())));
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(
     keys.filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE).map(key => caches.delete(key))

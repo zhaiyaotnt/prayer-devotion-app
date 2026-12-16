@@ -3,7 +3,7 @@ import { esc } from './html.ts';
 // 每天 is the existing storage key for long-term items; 按需 is read-only legacy data.
 const frequencies = ['当天', '近期', '每天'] as const;
 type Frequency = typeof frequencies[number];
-export type Prayer = {id:string; originalId?:string; title:string; frequency:Frequency|'按需'; days:string[]; archived:boolean; until?:string; selectedDays?:string[]};
+export type Prayer = {id:string; originalId?:string; title:string; frequency:Frequency|'按需'; days:string[]; archived:boolean; startsOn?:string; until?:string; selectedDays?:string[]};
 const category = (p:Prayer):Frequency => p.frequency === '按需' ? '当天' : p.frequency;
 const label = (f:Frequency) => f === '每天' ? '长期' : f;
 export function isFrequency(v:unknown): v is Frequency { return frequencies.some(f => f === v); }
@@ -16,13 +16,13 @@ const dayList = (v:unknown) => Array.isArray(v) && v.every(isDay);
 export function isPrayer(v:unknown): v is Prayer {
   if (!v || typeof v !== 'object') return false;
   const p = v as Partial<Prayer>;
-  return typeof p.id === 'string' && !!p.id && (p.originalId === undefined || typeof p.originalId === 'string') && typeof p.title === 'string' && !!p.title.trim() && (isFrequency(p.frequency) || p.frequency === '按需') && (p.frequency !== '当天' || isDay(p.until)) && typeof p.archived === 'boolean' && dayList(p.days) && (p.until === undefined || isDay(p.until)) && (p.selectedDays === undefined || dayList(p.selectedDays));
+  return typeof p.id === 'string' && !!p.id && (p.originalId === undefined || typeof p.originalId === 'string') && typeof p.title === 'string' && !!p.title.trim() && (isFrequency(p.frequency) || p.frequency === '按需') && (p.frequency !== '当天' || isDay(p.until)) && typeof p.archived === 'boolean' && dayList(p.days) && (p.startsOn === undefined || isDay(p.startsOn)) && (p.until === undefined || isDay(p.until)) && (p.selectedDays === undefined || dayList(p.selectedDays));
 }
 export function mergePrayers(existing:Prayer[], incoming:Prayer[]) {
   const result = [...existing];
   for (const p of incoming) {
     const root = p.originalId ?? p.id;
-    if (result.some(q => (q.originalId ?? q.id) === root && q.title === p.title && q.frequency === p.frequency && q.archived === p.archived && q.until === p.until && JSON.stringify(q.days) === JSON.stringify(p.days) && JSON.stringify(q.selectedDays ?? []) === JSON.stringify(p.selectedDays ?? []))) continue;
+    if (result.some(q => (q.originalId ?? q.id) === root && q.title === p.title && q.frequency === p.frequency && q.archived === p.archived && q.startsOn === p.startsOn && q.until === p.until && JSON.stringify(q.days) === JSON.stringify(p.days) && JSON.stringify(q.selectedDays ?? []) === JSON.stringify(p.selectedDays ?? []))) continue;
     result.push(result.some(q => q.id === p.id) ? {...p, id:crypto.randomUUID(), originalId:root} : p);
   }
   return result;
@@ -32,8 +32,30 @@ export function todayItems(items:Prayer[], day:string) {
     if (p.archived || (p.until && p.until < day)) return false;
     if (p.frequency === '当天') return p.until === day;
     if (p.frequency === '按需') return p.selectedDays?.includes(day);
-    return true;
+    return !p.startsOn || p.startsOn <= day;
   }).sort((a,b) => frequencies.indexOf(category(a)) - frequencies.indexOf(category(b)));
+}
+// A recorded prayer remains part of history even if its schedule is edited later.
+function localToday() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+}
+export function checklistItems(items:Prayer[], day:string, today = localToday()) {
+  const due = todayItems(items, day).filter(p =>
+    day >= today || p.startsOn || p.frequency === '当天' || p.frequency === '按需' ||
+    // No creation date in legacy backups: do not project an item into history
+    // before there is evidence that it existed. Never rewrite its checkmarks.
+    p.days.some(recorded => recorded <= day)
+  );
+  const ids = new Set(due.map(p => p.id));
+  return [...due, ...items.filter(p => !ids.has(p.id) && p.days.includes(day))];
+}
+export function todayPrayerStatus(items:Prayer[], day:string) {
+  const visible = checklistItems(items, day, day);
+  const total = visible.length;
+  const completed = visible.filter(p => p.days.includes(day)).length;
+  const title = !completed ? '开始祷告' : `${completed === total ? '祷告完成' : '继续祷告'} · ${completed}/${total}`;
+  return {title, completed, total};
 }
 export const toggleDay = (days:string[], day:string) => days.includes(day) ? days.filter(d => d !== day) : [...days, day].sort();
 export const prayerDateLabel = (frequency:string) => frequency === '当天' ? '祷告日期' : frequency === '近期' ? '截止日期' : '截止日期（可选）';
@@ -56,7 +78,7 @@ export function managePrayers(items:Prayer[], day:string) {
   return `<section class="prayer-manager"><button class="text-button" data-action="return-to-checklist">← 返回祷告</button><div class="prayer-manager-intro"><h2>祷告事项</h2><div class="prayer-manager-stats"><span><b>${items.filter(p=>!p.archived).length}</b>进行中</span><span><b>${archived.length}</b>已归档</span></div></div>${groups || '<p class="prayer-empty">还没有进行中的事项。</p>'}${archived.length ? `<details class="prayer-archive"><summary>已归档事项 <span>${archived.length}</span></summary>${archived.map(row).join('')}</details>` : ''}</section>`;
 }
 export function dailyPrayers(items:Prayer[], day:string) {
-  const visible = [...todayItems(items, day), ...items.filter(p=>p.archived && p.days.includes(day))];
+  const visible = checklistItems(items, day);
   const rows = visible.map(p => {
     const marked = p.days.includes(day);
     return `<li><label class="prayer-check"><input type="checkbox" data-prayer-mark="${esc(p.id)}" aria-label="${esc(p.title)}" ${marked ? 'checked' : ''}><span class="check-box" aria-hidden="true">${marked ? '✓' : ''}</span><span class="check-copy"><span class="check-title">${esc(p.title)}</span></span><span class="check-state">${marked ? '已记录' : '记录祷告'}</span></label></li>`;
@@ -64,6 +86,6 @@ export function dailyPrayers(items:Prayer[], day:string) {
   const completed = visible.filter(p=>p.days.includes(day)).length;
   const logDays = [...new Set(items.flatMap(p=>p.days))].filter(d=>d!==day).sort((a,b)=>b.localeCompare(a)).slice(0,6);
   const history = logDays.length ? `<section class="prayer-history"><div class="prayer-section-heading"><h2>最近祷告</h2></div><div class="prayer-history-list">${logDays.map(d=>{const count=items.filter(p=>p.days.includes(d)).length;return `<button data-prayer-date="${d}" class="prayer-history-row"><time>${new Date(`${d}T12:00:00`).toLocaleDateString('zh-CN',{month:'short',day:'numeric',weekday:'short'})}</time><span>${count} 项</span><b>→</b></button>`;}).join('')}</div></section>` : '';
-  const today = new Date(); const todayKey = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
-  return `<section class="prayer-day-card"><div class="prayer-day-top"><div><h2>${day===todayKey ? '今天的祷告' : '这一天的祷告'}</h2></div><label class="prayer-date-picker"><span>日期</span><input type="date" data-prayer-day value="${day}" max="${todayKey}"></label></div><div class="prayer-progress"><span><b>${completed}</b> / ${visible.length} 项已记录</span><div><i style="width:${visible.length ? Math.round(completed/visible.length*100) : 0}%"></i></div>${visible.length ? `<button class="prayer-select-all" data-action="prayer-select-all" data-select-all-day="${day}" aria-label="将当天所有祷告事项标记为已记录" ${completed === visible.length ? 'disabled' : ''}>${completed === visible.length ? '已全选' : '全选'}</button>` : ''}</div><section class="prayer-list" data-list-day="${day}">${rows ? `<ul class="prayer-checklist" aria-label="${day}祷告事项">${rows}</ul>` : '<p class="prayer-empty">这一天还没有祷告事项</p>'}</section><details class="prayer-add"><summary><span>＋</span> 添加祷告事项</summary>${prayerForm(day)}</details></section>${history}<div class="prayer-manage-link"><button class="outline-button" data-view="prayer-management">管理全部事项 →</button></div>`;
+  const todayKey = localToday();
+  return `<section class="prayer-day-card"><div class="prayer-day-top"><div><h2 data-checklist-heading tabindex="-1">${day===todayKey ? '今天的祷告' : `${day} 的祷告`}</h2></div><label class="prayer-date-picker"><span>日期</span><input type="date" data-prayer-day value="${day}" max="${todayKey}"></label></div><div class="prayer-progress"><span><b>${completed}</b> / ${visible.length} 项已记录</span><div><i style="width:${visible.length ? Math.round(completed/visible.length*100) : 0}%"></i></div>${visible.length ? `<button class="prayer-select-all" data-action="prayer-select-all" data-select-all-day="${day}" aria-label="将当天所有祷告事项标记为已记录" ${completed === visible.length ? 'disabled' : ''}>${completed === visible.length ? '已全选' : '全选'}</button>` : ''}</div><section class="prayer-list" data-list-day="${day}">${rows ? `<ul class="prayer-checklist" aria-label="${day}祷告事项">${rows}</ul>` : '<p class="prayer-empty">这一天还没有祷告事项</p>'}</section><details class="prayer-add"><summary><span>＋</span> 添加祷告事项</summary>${prayerForm(day)}</details></section>${history}<div class="prayer-manage-link"><button class="outline-button" data-view="prayer-management">管理全部事项 →</button></div>`;
 }
