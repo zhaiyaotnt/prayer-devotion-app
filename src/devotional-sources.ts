@@ -71,6 +71,9 @@ export function dailyEntryForDate(entries: DailyDevotionalEntry[], day: string, 
 export function sourceEntryForDate(sourceId: string, day: string, slot?: ReadingSlot): DailyDevotionalEntry | undefined {
   return dailyEntryForDate(dailyEntriesBySource[sourceId] ?? [], day, slot);
 }
+export function dailyEntryReferenceLabel(entry: Pick<DailyDevotionalEntry,'scriptureRefs'>): string {
+  return entry.scriptureRefs.join('；');
+}
 export function localCalendarDate(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
 }

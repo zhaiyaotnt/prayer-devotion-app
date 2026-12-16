@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { profiles } from '../src/profiles.ts';
-import { dailyEntriesBySource, dailyEntryForDate, dailyReferenceAllowed, dailySourcePolicy, dailySources, isDevotionalOrigin, localCalendarDate, methodCategories, sourceEntryForDate } from '../src/devotional-sources.ts';
+import { dailyEntriesBySource, dailyEntryForDate, dailyEntryReferenceLabel, dailyReferenceAllowed, dailySourcePolicy, dailySources, isDevotionalOrigin, localCalendarDate, methodCategories, sourceEntryForDate } from '../src/devotional-sources.ts';
 
 test('six categories include all current profiles once and preserve method count', () => {
   const mapped = methodCategories.flatMap(section => section.ids);
@@ -43,6 +43,8 @@ test('provided New Morning Mercies index covers every calendar date including le
   assert.equal(dailyEntryForDate(entries,'2027-02-29'), undefined);
   assert.equal(dailyEntryForDate(entries,'2026-03-01').scriptureRefs.length, 2);
   assert.equal(dailyEntryForDate(entries,'2026-03-01').sourceReference, '路加福音 6:27-36；马太福音 18:21-35');
+  assert.equal(dailyEntryReferenceLabel(dailyEntryForDate(entries,'2026-03-01')), '路加福音 6:27-36；马太福音 18:21-35');
+  assert.equal(dailyEntryReferenceLabel(dailyEntryForDate(entries,'2026-01-01')), '诗篇 115');
   assert.equal(dailyEntryForDate(entries,'2026-06-15').scriptureRefs[0], '使徒行传 3:11-26');
   assert.equal(dailyEntryForDate(entries,'2026-06-15').sourceReference, '使徒行传 3:11-26');
 });
@@ -108,6 +110,16 @@ test('Spurgeon devotional typography matches the Prayer chapter reader', async (
   assert.match(styleCss, /\.devotional-reading>div\{font:1\.125rem\/1\.9 var\(--sans\);/);
   assert.match(styleCss, /\.devotional-reading blockquote\{[^}]*font:italic 1\.125rem\/1\.9 var\(--sans\)/);
   assert.match(styleCss, /\.devotional-reading blockquote,\.devotional-reading>div\{font-size:1\.03rem;line-height:1\.9\}/);
+});
+
+test('daily devotional choices show scripture text without range selectors', async () => {
+  const {readFile}=await import('node:fs/promises');
+  const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
+  assert.match(main,/value="custom"[\s\S]*?> 自定义经文<\/label>/);
+  assert.doesNotMatch(main,/value="custom"[\s\S]*?> 自定义经文（默认）<\/label>/);
+  assert.match(main,/s\.devotionalOrigin \? `<div class="selected-daily-scripture"/);
+  assert.match(main,/p\.scripture==='optional'&&!s\.scripture&&s\.scriptureOriginChoice!=='custom' \? '<p class="translation-credit">本次操练不使用经文。<\/p>'/);
+  assert.match(main,/entry\.scriptureRefs\.map\(reference =>/);
 });
 
 test('calendar date formatting follows local date fields', () => {

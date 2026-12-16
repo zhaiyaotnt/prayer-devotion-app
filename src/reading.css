@@ -59,6 +59,11 @@
 .passage-preview { margin:1.25rem 0 0; padding:1.15rem 1.35rem 1.3rem; background:#f0eee7; border-left:2px solid var(--gold); }
 .passage-preview figcaption { display:flex; justify-content:space-between; gap:1rem; color:#6d696e; font-size:.95rem; }
 .passage-preview figcaption b { color:var(--accent); font-weight:600; }
+.selected-daily-scripture { margin-top:1.25rem; }
+.daily-scripture-passage { margin:1.1rem 0 1.5rem; padding:1rem 1.2rem; background:#f0eee7; border-left:2px solid var(--gold); }
+.daily-scripture-passage h3 { margin:0; color:var(--accent); font-size:.95rem; font-weight:600; }
+.daily-scripture-passage .scripture-quote { margin-top:.6rem; }
+.daily-scripture-passage + .daily-scripture-passage { margin-top:1rem; }
 .scripture-quote { margin:1rem 0 0; color:#413a43; font:1.2rem/2.05 var(--serif); white-space:normal; }
 .verse-line { display:inline; }
 .verse-line sup { margin-right:.22em; color:#9a8250; font: .7em/1 var(--mono); vertical-align:super; }

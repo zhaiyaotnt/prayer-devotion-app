@@ -8,14 +8,14 @@ import { homeDevotion, localDate, renderAfterSync } from './devotion';
 import { prayerDateLabel, isFrequency, isPrayer, mergePrayers, managePrayers, dailyPrayers, checklistItems, todayPrayerStatus, toggleDay, type Prayer } from './prayers';
 import { createCloud, cloudConfigured } from './cloud';
 import { editTransaction, enqueue, flush, keyFor, result, transactionComplete } from './outbox';
-import { dailyEntryForDate, dailyReferenceAllowed, dailySourcePolicy, dailySources, isDevotionalOrigin, localCalendarDate, methodCategories, sourceEntryForDate, type DevotionalOrigin, type ReadingSlot } from './devotional-sources';
+import { dailyEntryForDate, dailyEntryReferenceLabel, dailyReferenceAllowed, dailySourcePolicy, dailySources, isDevotionalOrigin, localCalendarDate, methodCategories, sourceEntryForDate, type DailyDevotionalEntry, type DevotionalOrigin, type ReadingSlot } from './devotional-sources';
 let prayers: Prayer[] = [];
 import { methodTags, profiles, type Profile, type Preset, type Step, type FullExample } from './profiles';
 
 type BibleBook = {name:string; chapters:string[][]};
 type PassagePoint = {book:number; chapter:number; verse:number};
 type PassageRange = {start?:PassagePoint; end?:PassagePoint};
-type Session = { id: string; passageRange?:PassageRange; showAllPrompts?:boolean; createdAt: string; completedAt?:string; updatedAt: string; title: string; profileId: string; profileTitle: string; profileVersion: number; profileLayout: 'ordered'|'open'|'free'; scriptureRequirement: 'required'|'optional'; scripture: string; passageText: string; notes: Record<string,string>; status: 'draft'|'saved'; promptSnapshot: Step[]; originalId?: string; presetId?: string; presetTitle?: string; profileDescription?: string; profileUsage?: string; manualScripture?: boolean; devotionalOrigin?: DevotionalOrigin; customRangeSnapshot?:PassageRange; customScriptureSnapshot?:string; customTextSnapshot?:string };
+type Session = { id: string; passageRange?:PassageRange; showAllPrompts?:boolean; createdAt: string; completedAt?:string; updatedAt: string; title: string; profileId: string; profileTitle: string; profileVersion: number; profileLayout: 'ordered'|'open'|'free'; scriptureRequirement: 'required'|'optional'; scripture: string; passageText: string; notes: Record<string,string>; status: 'draft'|'saved'; promptSnapshot: Step[]; originalId?: string; presetId?: string; presetTitle?: string; profileDescription?: string; profileUsage?: string; manualScripture?: boolean; devotionalOrigin?: DevotionalOrigin; scriptureOriginChoice?:'custom'|'none'; customRangeSnapshot?:PassageRange; customScriptureSnapshot?:string; customTextSnapshot?:string };
 let bibleBooks:BibleBook[]=[];
 let bibleLoadError='';
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -398,6 +398,14 @@ function quoteMarkup(range: PassageRange|undefined, savedText: string) {
   if (!range || savedText !== passageText(range)) return esc(savedText).replace(/\n/g, '<br>');
   return versesInRange(range).map(v => `<span class="verse-line"><sup>${v.verse}</sup>${esc(v.text)}</span>`).join(' ');
 }
+function dailyPassageMarkup(entry: DailyDevotionalEntry|undefined) {
+  if (!entry) return '';
+  return entry.scriptureRefs.map(reference => {
+    const range=parseReference(reference);
+    if (!rangeIsValid(range)) return '';
+    return `<article class="daily-scripture-passage"><h3>${esc(reference)}</h3><blockquote class="scripture-quote">${quoteMarkup(range,passageText(range))}</blockquote></article>`;
+  }).join('');
+}
 function selectOptions(options:{value:string;label:string}[],selected:string,placeholder:string,disabled=false){return `<option value="">${placeholder}</option>${options.map(o=>`<option value="${esc(o.value)}" ${o.value===selected?'selected':''}>${esc(o.label)}</option>`).join('')}`;}
 function rangePointFields(side:'start'|'end',label:string,point:PassagePoint|undefined){const book=point?bibleBooks[point.book]:undefined;const chapter=point?book?.chapters[point.chapter-1]:undefined;return `<fieldset class="range-point"><legend>${label}</legend><label>${label}书卷<select data-range="${side}-book" aria-label="${label}书卷">${selectOptions(bibleBooks.map((b,i)=>({value:String(i),label:b.name})).filter(b=>!chosenProfile?.psalmsOnly||b.label==='诗篇'),point?String(point.book):'','选择书卷')}</select></label><label>章<select data-range="${side}-chapter" aria-label="${label}章" ${book?'':'disabled'}>${selectOptions(book?.chapters.map((_,i)=>({value:String(i+1),label:String(i+1)}))||[],point?String(point.chapter):'','章',!book)}</select></label><label>节<select data-range="${side}-verse" aria-label="${label}节" ${chapter?'':'disabled'}>${selectOptions(chapter?.map((_,i)=>({value:String(i+1),label:String(i+1)}))||[],point?String(point.verse):'','节',!chapter)}</select></label></fieldset>`;}
 function scriptureForm() {
@@ -407,27 +415,32 @@ function scriptureForm() {
   const ref = s.scripture;
   const quote = quoteMarkup(s.passageRange, s.passageText);
   const translation = s.manualScripture ? '自行输入' : '和合本（简体）';
-  if (focused) return quote ? `<section class="focus-scripture">
-    <div class="eyebrow">${esc(ref)} · ${translation}</div><blockquote class="scripture-quote">${quote}</blockquote>
+  const sourceEntry=s.devotionalOrigin?sourceEntryForDate(s.devotionalOrigin.sourceId,s.devotionalOrigin.entryDate,s.devotionalOrigin.slot):undefined;
+  const dailyQuote=sourceEntry?dailyPassageMarkup(sourceEntry):'';
+  if (focused) return (dailyQuote||quote) ? `<section class="focus-scripture">
+    <div class="eyebrow">${esc(ref)} · ${translation}</div>${dailyQuote||`<blockquote class="scripture-quote">${quote}</blockquote>`}
   </section>` : '';
   const sourcePolicy=dailySourcePolicy(p,s.presetId);
   const sourceDay=localCalendarDate(new Date(s.createdAt));
   const psalmsOnly=p.psalmsOnly||(p.id==='keller-daily-prayer'&&s.presetId==='evening');
   const dailyCandidates=dailySources.flatMap(source=>(source.slots?.length?source.slots:[undefined]).flatMap(slot=>{
     const entry=sourceEntryForDate(source.id,sourceDay,slot?.id);
-    return (entry?.scriptureRefs??[]).map(ref=>({source,slot,entry,ref}));
+    if (!entry) return [];
+    const refs=entry.scriptureRefs.map(reference=>({reference,range:parseReference(reference)}));
+    return [{source,slot,entry,refs}];
   }));
-  const parseableDailyRefs=dailyCandidates.filter(item=>rangeIsValid(parseReference(item.ref)));
-  const usableDailyRefs=parseableDailyRefs.filter(item=>{const range=parseReference(item.ref);return dailyReferenceAllowed(sourcePolicy,true,psalmsOnly,bibleBooks[range!.start!.book]?.name==='诗篇')});
+  const parseableDailyEntries=dailyCandidates.filter(item=>item.refs.length>0&&item.refs.every(item=>rangeIsValid(item.range)));
+  const usableDailyEntries=parseableDailyEntries.filter(item=>item.refs.every(({range})=>dailyReferenceAllowed(sourcePolicy,true,psalmsOnly,bibleBooks[range!.start!.book]?.name==='诗篇')));
+  const dailyOriginKey=s.devotionalOrigin?`${s.devotionalOrigin.sourceId}:${s.devotionalOrigin.slot??'-'}`:'';
   return `<section class="scripture-step">
-    <div class="section-label">${p.scripture === 'required' ? '选择经文范围' : '经文（可选）'}</div>
-    ${sourcePolicy!=='disabled'?`<fieldset class="scripture-origin"><legend>经文来源</legend><label><input type="radio" name="scripture-origin" value="custom" ${s.devotionalOrigin||p.scripture==='optional'&&!s.scripture?'':'checked'}> 自定义经文（默认）</label>${p.scripture==='optional'?`<label><input type="radio" name="scripture-origin" value="none" ${!s.devotionalOrigin&&!s.scripture?'checked':''}> 不使用经文</label>`:''}${usableDailyRefs.map(item=>`<label><input type="radio" name="scripture-origin" value="daily:${item.source.id}:${item.slot?.id??'-'}:${encodeURIComponent(item.ref)}" ${s.devotionalOrigin?.sourceId===item.source.id&&s.devotionalOrigin.slot===item.slot?.id&&s.devotionalOrigin.originalScriptureRef===item.ref?'checked':''}> ${esc(item.source.title)}${item.slot?` · ${esc(item.slot.sessionLabel)}`:''} · ${esc(sourceDay)} · ${esc(item.ref)}</label>`).join('')}${usableDailyRefs.length?'':`<small>${!dailyCandidates.length?'当天没有每日灵修索引条目':!parseableDailyRefs.length?'当天引用无法由本地经文数据解析':psalmsOnly&&parseableDailyRefs.length?'当天引用不符合此方案的诗篇限制':'当天暂无可用引用'}；你仍可手动选择经文。</small>`}</fieldset>`:''}
+    <div class="section-label">${s.devotionalOrigin ? '每日灵修经文' : p.scripture === 'required' ? '选择经文范围' : '经文（可选）'}</div>
+    ${sourcePolicy!=='disabled'?`<fieldset class="scripture-origin"><legend>经文来源</legend><label><input type="radio" name="scripture-origin" value="custom" ${s.devotionalOrigin||s.scriptureOriginChoice==='none'||p.scripture==='optional'&&!s.scripture&&s.scriptureOriginChoice!=='custom'?'':'checked'}> 自定义经文</label>${p.scripture==='optional'?`<label><input type="radio" name="scripture-origin" value="none" ${!s.devotionalOrigin&&!s.scripture&&s.scriptureOriginChoice!=='custom'?'checked':''}> 不使用经文</label>`:''}${usableDailyEntries.map(item=>{const selectionKey=`${item.source.id}:${item.slot?.id??'-'}`;return `<label><input type="radio" name="scripture-origin" value="daily:${item.source.id}:${item.slot?.id??'-'}" ${dailyOriginKey===selectionKey?'checked':''}> ${esc(item.source.title)}${item.slot?` · ${esc(item.slot.sessionLabel)}`:''} · ${esc(sourceDay)} · ${esc(dailyEntryReferenceLabel(item.entry))}</label>`;}).join('')}${usableDailyEntries.length?'':`<small>${!dailyCandidates.length?'当天没有每日灵修索引条目':!parseableDailyEntries.length?'当天引用无法由本地经文数据解析':psalmsOnly&&parseableDailyEntries.length?'当天引用不符合此方案的诗篇限制':'当天暂无可用引用'}；你仍可手动选择经文。</small>`}</fieldset>`:''}
     ${p.allowManualScripture || s.manualScripture ? `<button class="outline-button scripture-mode" data-action="scripture-mode">
       ${s.manualScripture ? '改选本地经文' : '自行输入经文'}</button>` : ''}
     ${s.manualScripture ? `<div class="manual-scripture">
       <label>经文出处（可选）<input class="text-input" id="manual-reference" value="${esc(ref)}"></label>
       <label>经文原文<textarea class="text-area" id="manual-passage">${esc(s.passageText)}</textarea></label>
-    </div>` : `
+    </div>` : s.devotionalOrigin ? `<div class="selected-daily-scripture"><p class="translation-credit">按所选灵修资料显示当日经文，正文采用和合本简体字。</p>${dailyQuote}<button class="text-button scripture-mode" data-action="clear-scripture">清除所选经文</button></div>` : p.scripture==='optional'&&!s.scripture&&s.scriptureOriginChoice!=='custom' ? '<p class="translation-credit">本次操练不使用经文。</p>' : `
       <p class="translation-credit">${p.psalmsOnly ? '请选择诗篇或其中数节。' : '选择起止书卷、章和节。'}经文按和合本简体字在本地显示。</p>
       <div class="passage-range-picker">${rangePointFields('start','起始',s.passageRange?.start)}
         ${rangePointFields('end','结束',s.passageRange?.end)}</div>
@@ -878,6 +891,7 @@ function isValidSession(value: unknown): value is Session {
     && (s.profileLayout === 'ordered' || s.profileLayout === 'open' || s.profileLayout === 'free')
     && (s.scriptureRequirement === 'required' || s.scriptureRequirement === 'optional')
     && typeof s.scripture === 'string' && typeof s.passageText === 'string'
+    && (s.scriptureOriginChoice === undefined || s.scriptureOriginChoice === 'custom' || s.scriptureOriginChoice === 'none')
     && (s.passageRange === undefined || isPassageRange(s.passageRange))
     && (s.customRangeSnapshot === undefined || isPassageRange(s.customRangeSnapshot))
     && (s.status === 'draft' || s.status === 'saved')
@@ -1254,6 +1268,7 @@ async function handleClick(el: HTMLElement) {
         current.passageRange = undefined;
         current.scripture = '';
         current.passageText = '';
+        delete current.scriptureOriginChoice;
         delete current.devotionalOrigin; delete current.customRangeSnapshot; delete current.customScriptureSnapshot; delete current.customTextSnapshot;
         sessionDirty = true;
         render();
@@ -1376,6 +1391,7 @@ function changeRange(field: string, value: string) {
   current.passageRange = range.start || range.end ? range : undefined;
   current.scripture = formatReference(range);
   current.passageText = passageText(range);
+  current.scriptureOriginChoice='custom';
   sessionDirty = true;
 }
 
@@ -1390,22 +1406,27 @@ app.addEventListener('change', async event => {
         delete current.customRangeSnapshot; delete current.customScriptureSnapshot; delete current.customTextSnapshot;
       }
       delete current.devotionalOrigin;
+      current.scriptureOriginChoice='custom';
     } else if (target.value==='none'&&chosenProfile.scripture==='optional') {
       if(current.customScriptureSnapshot===undefined){current.customRangeSnapshot=current.passageRange;current.customScriptureSnapshot=current.scripture;current.customTextSnapshot=current.passageText;}
-      current.passageRange=undefined;current.scripture='';current.passageText='';delete current.devotionalOrigin;
+      current.passageRange=undefined;current.scripture='';current.passageText='';delete current.devotionalOrigin;current.scriptureOriginChoice='none';
     } else if (target.value.startsWith('daily:')) {
-      const [sourceId,rawSlot,encodedRef]=target.value.slice(6).split(':');
-      const ref=decodeURIComponent(encodedRef??''), source=dailySources.find(item=>item.id===sourceId), slot=rawSlot==='-'?undefined:rawSlot as ReadingSlot;
-      const range=parseReference(ref), day=localCalendarDate(new Date(current.createdAt));
+      const [sourceId,rawSlot]=target.value.slice(6).split(':');
+      const source=dailySources.find(item=>item.id===sourceId), slot=rawSlot==='-'?undefined:rawSlot as ReadingSlot;
+      const day=localCalendarDate(new Date(current.createdAt));
       const entry=source?sourceEntryForDate(source.id,day,slot):undefined;
       const psalmsOnly=chosenProfile.psalmsOnly||(chosenProfile.id==='keller-daily-prayer'&&current.presetId==='evening');
-      const valid=rangeIsValid(range), isPsalm=valid&&bibleBooks[range!.start!.book]?.name==='诗篇';
-      if (!source||!dailyReferenceAllowed(dailySourcePolicy(chosenProfile,current.presetId),!!valid,psalmsOnly,isPsalm)||!entry?.scriptureRefs.includes(ref)) { render(); return; }
+      const selectionPolicy=dailySourcePolicy(chosenProfile,current.presetId);
+      const refs=entry?.scriptureRefs.map(reference=>({reference,range:parseReference(reference)}))??[];
+      const allAllowed=refs.length>0&&refs.every(({range})=>{const valid=rangeIsValid(range),isPsalm=valid&&bibleBooks[range!.start!.book]?.name==='诗篇';return dailyReferenceAllowed(selectionPolicy,!!valid,psalmsOnly,isPsalm)});
+      if (!source||!entry||!allAllowed) { render(); return; }
       if (current.customScriptureSnapshot===undefined) {
         current.customRangeSnapshot=current.passageRange; current.customScriptureSnapshot=current.scripture; current.customTextSnapshot=current.passageText;
       }
-      current.passageRange=range; current.scripture=formatReference(range); current.passageText=passageText(range);
-      current.devotionalOrigin={sourceId:source.id,sourceTitle:`${source.title}${slot?` · ${source.slots?.find(item=>item.id===slot)?.sessionLabel??slot}`:''}`,entryDate:day,originalScriptureRef:ref,...(slot?{slot}:{})};
+      current.passageRange=refs[0].range; current.scripture=refs.map(item=>item.reference).join('；');
+      current.passageText=refs.map(({reference,range})=>`${reference}\n${passageText(range)}`).join('\n\n');
+      delete current.scriptureOriginChoice;
+      current.devotionalOrigin={sourceId:source.id,sourceTitle:`${source.title}${slot?` · ${source.slots?.find(item=>item.id===slot)?.sessionLabel??slot}`:''}`,entryDate:day,originalScriptureRef:entry.sourceReference??dailyEntryReferenceLabel(entry),...(slot?{slot}:{})};
     }
     sessionDirty=true; render(); await persist(); return;
   }
