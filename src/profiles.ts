@@ -29,6 +29,9 @@ export type Profile = {
   version: number;
   title: string;
   description: string;
+  shortDescription: string;
+  scriptureGuidance: 'required' | 'recommended' | 'optional';
+  scriptureScopeLabel?: string;
   background: string;
   activities: (typeof activities)[number][];
   focus: (typeof focuses)[number][];
@@ -92,6 +95,7 @@ export const profiles: Profile[] = [
   {
     id: 'luther-fourfold', version: 5, title: '路德四重默想法',
     description: '借经文进入教导、感恩、认罪与祈求。',
+    shortDescription: '思想经文的教导，并以感恩、认罪和祈求回应。', scriptureGuidance: 'required',
     background: '路德应理发师Peter Beskendorf的请求，写下《一种简单的祷告方法》。他先借熟悉的经文收拢心思，在理解经文的基础上，从教导、感恩、认罪和祈求四面回应，称这四种回应为「四股花环」。经文的教导由此进入对神的感谢、认罪与祈求。',
     activities: ['读经', '默想', '感恩', '认罪', '祈求'], focus: ['经文默想', '经文祷告'],
     layout: 'ordered', showAllPrompts: true, guideLabel: '四重默想', scripture: 'required',
@@ -119,6 +123,7 @@ export const profiles: Profile[] = [
   {
     id: 'augustine-prayer', version: 5, title: '奥古斯丁的祷告原则',
     description: '在神面前辨认渴望、依靠与祈求。',
+    shortDescription: '省察自己的渴望与祈求，学习以神为真正的满足。', scriptureGuidance: 'optional',
     background: '普罗巴担心自己不会恰当地祷告。奥古斯丁在《书信 130》中从祷告者的渴望谈起，说明怎样以神为真正的幸福、借主祷文分辨所求，并在苦难中坦诚祈求和交托。下面四个主题沿着书信的这些关切展开，可任选其一。',
     activities: ['自省', '祈求'], focus: ['生命省察', '祈求代祷'],
     layout: 'open', showAllPrompts: true, scripture: 'optional',
@@ -146,6 +151,7 @@ export const profiles: Profile[] = [
   {
     id: 'lords-prayer-expansion', version: 5, title: '主祷文展开式祷告',
     description: '以主祷文的称呼与各项祈求引导个人及群体的祷告。',
+    shortDescription: '按照耶稣教导的祷告框架，用自己的话逐项祷告。', scriptureGuidance: 'required', scriptureScopeLabel: '主祷文',
     background: '路德在《一种简单的祷告方法》中示范怎样围绕主祷文的每项祈求，用自己的话来祷告。凯勒在第八章并读奥古斯丁、路德与加尔文的解释，从称呼天父谈到神的名、国度与旨意，再到众人的需要、赦免和保守。主祷文中的「我们」也提醒祷告者把别人的需要带到神面前。',
     activities: ['赞美', '感恩', '认罪', '祈求', '代祷'], focus: ['经文祷告'],
     layout: 'ordered', showAllPrompts: true, guideLabel: '主祷文引导', scripture: 'required', defaultScripture: '马太福音 6:9–13',
@@ -183,6 +189,7 @@ export const profiles: Profile[] = [
   {
     id: 'calvin-prayer-orientation', version: 2, title: '加尔文祷告预备',
     description: '借敬畏、诚实与信靠整理祷告前的心。',
+    shortDescription: '带着敬畏、谦卑、信靠与盼望来到神面前。', scriptureGuidance: 'optional',
     background: '凯勒借《基督教要义》介绍加尔文的祷告准则：喜乐的敬畏、承认属灵不足、安稳的信靠及坚定的盼望。加尔文把这些态度放在基督所赐的恩典中理解。这里的引导用于整理祷告前的心，也可以在祷告时回到任一主题。',
     activities: ['预备心', '自省'], focus: ['预备内心'],
     layout: 'open', scripture: 'optional',
@@ -212,6 +219,7 @@ export const profiles: Profile[] = [
   {
     id: 'muller-morning-devotion', version: 1, title: '慕勒晨间默想与祷告',
     description: '晨间读经和默想，让经文自然引出祷告。',
+    shortDescription: '反复阅读和思想经文，让神的话自然引出祷告。', scriptureGuidance: 'required',
     background: '凯勒在回顾每日祷告传统时，提到二十世纪的 Quiet Time 传统如何承接慕勒的晨间实践。慕勒从读经与默想开始，在思想经文时让所读的话自然引出祷告。六个问题提供不同的观察角度，帮助祷告者在阅读与回应之间往返。',
     activities: ['读经', '默想', '祷告'], focus: ['经文默想', '每日灵修'],
     layout: 'open', outline: 'cycle', scripture: 'required', sources: [[15, 'muller-source', '《Quiet Time》所转述的慕勒方法']],
@@ -240,6 +248,7 @@ export const profiles: Profile[] = [
   {
     id: 'owen-scripture-meditation', version: 1, title: '欧文三阶段经文默想',
     description: '专注一项经文真理，使心归向它，并在神面前享受或呼求。',
+    shortDescription: '从理解经文进入内心的改变，并向神回应。', scriptureGuidance: 'required',
     background: '在凯勒的介绍中，欧文把默想展开为三个动作：让心思专注于一项真理，继而使欲望与情感归向它，最后在神面前享受所领受的真理，或诚实呼求帮助。凯勒补充了观察、逐词思想、改述和背诵等方法，供第一阶段选用。',
     activities: ['读经', '默想', '祷告'], focus: ['经文默想'],
     layout: 'ordered', showAllPrompts: true, scripture: 'required', allowManualScripture: true,
@@ -270,6 +279,7 @@ export const profiles: Profile[] = [
   {
     id: 'keller-christ-love-meditation', version: 1, title: '基督之爱的四维默想',
     description: '默想基督之爱的阔、长、深、高，借经文认识他的爱。',
+    shortDescription: '默想基督之爱的阔、长、深、高，并以祷告回应。', scriptureGuidance: 'required', scriptureScopeLabel: '以弗所书 3:14–19',
     background: '凯勒在第十一章以以弗所书 3:14–19 为线索，示范怎样思想基督之爱的阔、长、深、高。四个维度分别关乎恩典的接纳、爱的长久、十字架的代价与信徒最终所盼望的荣耀。祷告者可从其中一面开始，借经文安静回应。',
     activities: ['读经', '默想', '祷告'], focus: ['亲近神', '经文默想'],
     layout: 'open', showAllPrompts: true, scripture: 'required', defaultScripture: '以弗所书 3:14–19',
@@ -301,6 +311,7 @@ export const profiles: Profile[] = [
   {
     id: 'cranmer-collect', version: 2, title: '克兰麦五段式祷告',
     description: '以神的性情为祈求的根据，表达所求与盼望，并记念基督作中保。',
+    shortDescription: '根据神的性情，组织一项具体的祈求。', scriptureGuidance: 'optional',
     background: '凯勒以《公祷书》的圣餐礼祷文说明克兰麦集祷文的结构。例中的祈求由神洞悉人心这一真理引出，求圣灵洁净思想，好使人更爱神、荣耀神。称呼、真理、请求、盼望与奉基督的名这五部分，帮助祷告者把具体所求与所信的真理相连。这是按 Keller 对集祷文常见结构的介绍整理的操练，不是声称每篇 Cranmer 祷文都必然逐字符合此模板。',
     activities: ['赞美', '祈求'], focus: ['祈求代祷'],
     layout: 'ordered', showAllPrompts: true, guideLabel: '祷告引导', scripture: 'optional',
@@ -331,6 +342,7 @@ export const profiles: Profile[] = [
   {
     id: 'matthew-henry-scripture-prayer', version: 2, title: '主题式赞美与感恩',
     description: '使用亨利按主题祷告的方法与凯勒的提纲，按神的属性与恩惠献上赞美和感恩。',
+    shortDescription: '思想神的属性、作为与恩惠，向神献上赞美和感谢。', scriptureGuidance: 'recommended',
     background: '亨利原书《祷告方法》分五部分——赞美、认罪、祈求、感恩、代祷；本方法只取其中赞美与感恩两部分，按凯勒第 12 章的提纲使用；认罪见路德四重默想与每日自省，祈求代祷见克兰麦与巴刻。赞美聚焦于神是谁、他做了什么，感恩则记念他的赐予和恩惠。凯勒也介绍了 Lewis 的做法，借一份日常享受思想赐予者的荣美。',
     activities: ['赞美', '感恩'], focus: ['赞美感恩'],
     layout: 'open', showAllPrompts: true, scripture: 'optional',
@@ -363,6 +375,7 @@ export const profiles: Profile[] = [
   {
     id: 'owen-killing-sin', version: 1, title: '欧文：治死罪',
     description: '借福音真理面对反复出现的罪及其动机，并向神回应。',
+    shortDescription: '辨认反复出现的罪及背后的动机，以福音真理回应。', scriptureGuidance: 'recommended',
     background: '凯勒在论赦免的恩典时引入欧文《治死罪》，说明人可以在福音的光中面对罪背后的欲望、惧怕和错误信念。这里把辨认、默想和回应整理为开放式引导，让福音真理触及具体的动机，再带进认罪、感谢与祈求。',
     activities: ['自省', '默想', '认罪', '感恩', '祈求'], focus: ['悔改'],
     layout: 'open', outline: 'ordered', scripture: 'optional', sources: [[13, 'owen-killing-sin-source', '约翰·欧文《治死罪》']],
@@ -387,6 +400,7 @@ export const profiles: Profile[] = [
   {
     id: 'keller-daily-examination', version: 1, title: '凯勒：每日四方面自省',
     description: '从谦卑、热心、爱与专一动机省察生命，并回到基督的恩典。',
+    shortDescription: '从谦卑、热心、爱和行为动机四方面回顾自己的生命。', scriptureGuidance: 'recommended',
     background: '凯勒根据怀特腓的四项祈求，整理出谦卑、正确的热心、爱与专一动机四个自省角度。每一面从日常的反应或行为入手，继而回到基督的恩典。可以选择当天最需要面对的一面，再以认罪或感恩回应。',
     activities: ['自省', '默想', '认罪', '感恩'], focus: ['生命省察', '悔改'],
     layout: 'open', scripture: 'optional', sources: [[13, 'examination-source', '凯勒依据怀特腓四项祈求所作的自省']],
@@ -413,6 +427,7 @@ export const profiles: Profile[] = [
   {
     id: 'packer-deep-petition', version: 1, title: '巴刻的深度祈求与代祷',
     description: '为自己或他人的具体需要祈求，在神面前辨认理由、交托与自己的责任。',
+    shortDescription: '为具体需要祷告，思想所求的理由、自己的责任，并学习交托。', scriptureGuidance: 'optional',
     background: '凯勒介绍巴刻的三项指导：陈明所求的理由，接受神可能有不同安排，并省察自己需要承担什么责任。这三项指导让人既能认真为一件事祈求，也能在祷告中让自己的愿望接受检视，继续交托与等候。',
     activities: ['祈求', '代祷'], focus: ['祈求代祷'],
     layout: 'open', scripture: 'optional', sources: [[14, 'packer-petition-source', '巴刻对祈求的三项指导']],
@@ -441,6 +456,7 @@ export const profiles: Profile[] = [
   {
     id: 'keller-daily-prayer', version: 1, title: '凯勒的每日灵修',
     description: '按入门、晨祷或晚祷方案，将读经和祷告纳入每日灵修。',
+    shortDescription: '按照完整的读经、默想与祷告流程进行每日灵修，提供入门、晨祷和晚祷方案。', scriptureGuidance: 'required', scriptureScopeLabel: '晚祷限诗篇',
     background: '凯勒从教会历代每日祷告的实践中整理出预备亲近神、默想、经文祷告、自由祷告和安静默观的框架。第十五章给出入门、晨祷和晚祷三个方案。晚祷从诗篇开始，侧重回顾当天、为遇见的人代祷，并把迫切需要交托给神。',
     activities: ['预备心', '读经', '默想', '祷告', '赞美', '感恩', '认罪', '自省', '祈求', '代祷', '安静默观'],
     focus: ['每日灵修'],
@@ -465,6 +481,7 @@ export const profiles: Profile[] = [
   {
     id: 'psalm-prayer', version: 1, title: '以诗篇祷告',
     description: '借诗篇的语言直接向神祷告、改述或回应。',
+    shortDescription: '阅读诗篇，将其中的话化为自己的祷告。', scriptureGuidance: 'required', scriptureScopeLabel: '限诗篇',
     background: '凯勒借亚他那修的观察说明，诗篇为人在不同处境中祷告提供语言。第十五章以诗篇 116 篇示范三种回应：直接诵出经文本身的祈求，用自己的话表达诗句，或让经文引发新的赞美、认罪与祈求。一首诗篇里可以自然采用几种回应。',
     activities: ['读经', '祷告'], focus: ['经文祷告'],
     layout: 'open', showAllPrompts: true, scripture: 'required', psalmsOnly: true,
@@ -490,6 +507,7 @@ export const profiles: Profile[] = [
   {
     id: 'free-devotion', version: 2, title: '自由灵修',
     description: '从经文、一个主题或安静片刻开始，自由祷告与记录。',
+    shortDescription: '不使用固定模板，自由读经、默想、祷告或记录。', scriptureGuidance: 'optional',
     background: '自由灵修为已有读经、默想或祷告习惯的人留出一页空白，也适合当下只想安静片刻的人。可以从所读的经文或自己的祷告主题开始，随时把想留下的内容记在本地。',
     activities: ['读经', '默想', '祷告'], focus: ['亲近神'],
     layout: 'free', scripture: 'optional', sources: [], steps: []

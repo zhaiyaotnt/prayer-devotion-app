@@ -1,13 +1,40 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { profiles } from '../src/profiles.ts';
-import { dailyEntriesBySource, dailyEntryForDate, dailyEntryReferenceLabel, dailyReferenceAllowed, dailySourcePolicy, dailySources, isDevotionalOrigin, localCalendarDate, methodCategories, sourceEntryForDate } from '../src/devotional-sources.ts';
+import { dailyEntriesBySource, dailyEntryForDate, dailyEntryReferenceLabel, dailyEntryReferencesAllowed, dailyReferenceAllowed, dailyShelfKey, dailySourcePolicy, dailySources, freeDevotionId, isDevotionalOrigin, localCalendarDate, methodCategories, profileCategory, profileCategoryTitle, scriptureGuidanceLabel, sourceEntryForDate, validDailyShelfKeys } from '../src/devotional-sources.ts';
 
-test('six categories include all current profiles once and preserve method count', () => {
+test('three method categories and a separate free method map every existing profile once', () => {
   const mapped = methodCategories.flatMap(section => section.ids);
-  assert.equal(methodCategories.length, 6);
-  assert.equal(new Set(mapped).size, 15);
-  assert.deepEqual([...mapped].sort(), profiles.map(p => p.id).sort());
+  assert.equal(methodCategories.length, 3);
+  assert.deepEqual(methodCategories.map(category=>category.title),['综合灵修','祷告操练','内心预备与省察']);
+  assert.deepEqual(methodCategories.map(category=>category.ids),[
+    ['keller-daily-prayer','luther-fourfold','muller-morning-devotion','owen-scripture-meditation','psalm-prayer','keller-christ-love-meditation'],
+    ['lords-prayer-expansion','cranmer-collect','matthew-henry-scripture-prayer','packer-deep-petition'],
+    ['calvin-prayer-orientation','augustine-prayer','owen-killing-sin','keller-daily-examination']
+  ]);
+  assert.deepEqual(methodCategories.map(category=>category.ids.length),[6,4,4]);
+  assert.equal(new Set([...mapped,freeDevotionId]).size, 15);
+  assert.deepEqual([...mapped,freeDevotionId].sort(), profiles.map(p => p.id).sort());
+  assert.equal(profileCategoryTitle(freeDevotionId),'自由灵修');
+  assert.equal(profileCategory(freeDevotionId),undefined);
+  assert.ok(profiles.every(profile=>profile.shortDescription.trim().length>0));
+});
+
+test('scripture necessity labels stay separate from existing requirement and passage constraints',()=>{
+  const byId=new Map(profiles.map(profile=>[profile.id,profile]));
+  const required=['keller-daily-prayer','luther-fourfold','muller-morning-devotion','owen-scripture-meditation','psalm-prayer','keller-christ-love-meditation','lords-prayer-expansion'];
+  const recommended=['matthew-henry-scripture-prayer','owen-killing-sin','keller-daily-examination'];
+  const optional=['cranmer-collect','packer-deep-petition','calvin-prayer-orientation','augustine-prayer',freeDevotionId];
+  for(const id of required){assert.equal(byId.get(id).scripture,'required');assert.equal(byId.get(id).scriptureGuidance,'required');assert.equal(scriptureGuidanceLabel(byId.get(id)),'需要经文');}
+  for(const id of recommended){assert.equal(byId.get(id).scripture,'optional');assert.equal(scriptureGuidanceLabel(byId.get(id)),'推荐经文');}
+  for(const id of optional){assert.equal(byId.get(id).scripture,'optional');assert.equal(scriptureGuidanceLabel(byId.get(id)),'经文可选');}
+  assert.equal(byId.get('keller-daily-prayer').scriptureScopeLabel,'晚祷限诗篇');
+  assert.equal(byId.get('psalm-prayer').scriptureScopeLabel,'限诗篇');
+  assert.equal(byId.get('psalm-prayer').psalmsOnly,true);
+  assert.equal(byId.get('keller-christ-love-meditation').defaultScripture,'以弗所书 3:14–19');
+  assert.equal(byId.get('keller-christ-love-meditation').scriptureScopeLabel,'以弗所书 3:14–19');
+  assert.equal(byId.get('lords-prayer-expansion').defaultScripture,'马太福音 6:9–13');
+  assert.equal(byId.get('lords-prayer-expansion').scriptureScopeLabel,'主祷文');
 });
 
 test('policies preserve scripture modes and preset-specific evening constraint', () => {
@@ -32,6 +59,23 @@ test('date lookup uses MM-DD, never rolls missing dates, and accepts synthetic f
   assert.equal(dailyEntryForDate([], '2026-12-15'), undefined);
 });
 
+test('daily shelf preferences support individual slots, empty selection, and newly available sources',()=>{
+  assert.deepEqual(validDailyShelfKeys([]),[]);
+  assert.deepEqual(validDailyShelfKeys(['spurgeon-morning-evening:morning','spurgeon-morning-evening:evening','new-morning-mercies:all','unknown:all','new-morning-mercies:all']),[
+    'spurgeon-morning-evening:morning','spurgeon-morning-evening:evening','new-morning-mercies:all'
+  ]);
+  const added=[...dailySources,{id:'future',title:'Future',author:'Author',description:'',slots:[{id:'morning',label:'Morning',sessionLabel:'AM'}],scheduleType:'calendar',contentType:'reference_only',scriptureRole:'primary',indexStatus:'available'}];
+  assert.deepEqual(validDailyShelfKeys(['future:morning'],added),['future:morning']);
+  assert.equal(dailyShelfKey('new-morning-mercies'),'new-morning-mercies:all');
+});
+
+test('daily passage compatibility checks every reference in a multi-reference entry',()=>{
+  const entry={scriptureRefs:['诗篇 1:1','马太福音 5:1']};
+  assert.equal(dailyEntryReferencesAllowed(entry,'general',false,ref=>({valid:true,isPsalm:ref.startsWith('诗篇')})),true);
+  assert.equal(dailyEntryReferencesAllowed(entry,'general',true,ref=>({valid:true,isPsalm:ref.startsWith('诗篇')})),false);
+  assert.equal(dailyEntryReferencesAllowed(entry,'general',false,ref=>({valid:ref.startsWith('诗篇'),isPsalm:true})),false);
+});
+
 test('provided New Morning Mercies index covers every calendar date including leap day', () => {
   const entries=dailyEntriesBySource['new-morning-mercies'];
   assert.equal(dailySources[0].indexStatus, 'available');
@@ -47,6 +91,95 @@ test('provided New Morning Mercies index covers every calendar date including le
   assert.equal(dailyEntryReferenceLabel(dailyEntryForDate(entries,'2026-01-01')), '诗篇 115');
   assert.equal(dailyEntryForDate(entries,'2026-06-15').scriptureRefs[0], '使徒行传 3:11-26');
   assert.equal(dailyEntryForDate(entries,'2026-06-15').sourceReference, '使徒行传 3:11-26');
+});
+
+async function loadBundledBible(){
+  const {readFile}=await import('node:fs/promises');
+  return JSON.parse(await readFile(new URL('../public/bible/cuvs.json',import.meta.url),'utf8')).books;
+}
+function assertValidLocalizedReferences(entries,bible,sourceName){
+  const byName=new Map(bible.map(book=>[book.name,book]));
+  for(const entry of entries)for(const ref of entry.scriptureRefs){
+    const match=ref.match(/^(.+) (\d+):(\d+)(?:-(\d+))?$/);
+    assert.ok(match,`${sourceName} ${entry.date??entry.key}: ${ref}`);
+    const [,name,chapterText,verseText,endText]=match;
+    const book=byName.get(name),chapter=Number(chapterText),verse=Number(verseText),end=Number(endText??verseText);
+    assert.ok(book,`${sourceName} ${ref} book`);
+    assert.ok(chapter>=1&&chapter<=book.chapters.length,`${sourceName} ${ref} chapter`);
+    assert.ok(verse>=1&&verse<=book.chapters[chapter-1].length,`${sourceName} ${ref} start verse`);
+    assert.ok(end>=verse&&end<=book.chapters[chapter-1].length,`${sourceName} ${ref} end verse`);
+  }
+}
+
+test('Come Ye Apart contains a complete leap-year calendar and full source readings',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const index=JSON.parse(await readFile(new URL('../src/miller_come_ye_apart_index.json',import.meta.url),'utf8'));
+  const readings=JSON.parse(await readFile(new URL('../public/data/miller_come_ye_apart_text.json',import.meta.url),'utf8'));
+  const source=dailySources.find(item=>item.id==='miller-come-ye-apart');
+  assert.equal(source.indexStatus,'available');
+  assert.equal(source.contentType,'devotional_and_reference');
+  assert.equal(source.contentAsset,'miller_come_ye_apart_text.json');
+  assert.equal(index.length,366);
+  assert.equal(new Set(index.map(item=>item.key)).size,366);
+  assert.equal(readings.length,366);
+  assert.equal(new Set(readings.map(item=>item.key)).size,366);
+  assert.ok(readings.every(item=>item.title&&item.scriptureQuote&&item.text.length&&item.text.join('').length>100));
+  assert.equal(index.find(item=>item.key==='01-31').sourceReference,'Luke 2:30');
+  assert.equal(index.find(item=>item.key==='03-25').title,'The First Disciples');
+  assert.equal(index.find(item=>item.key==='09-21').title,"The Beggar's Escort");
+  assert.equal(dailyEntryForDate(dailyEntriesBySource[source.id],'2028-02-29').title,'The Wedding Feast');
+  assertValidLocalizedReferences(index.map(item=>({...item,date:item.key})),await loadBundledBible(),'Miller');
+});
+
+test('Daily Light preserves both ordered daily scripture slots and validates all references',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const entries=JSON.parse(await readFile(new URL('../public/data/daily_light_index.json',import.meta.url),'utf8'));
+  const source=dailySources.find(item=>item.id==='daily-light');
+  assert.equal(source.indexStatus,'available');
+  assert.equal(source.contentType,'reference_only');
+  assert.deepEqual(source.slots.map(slot=>slot.id),['morning','evening']);
+  assert.equal(entries.length,732);
+  assert.equal(new Set(entries.map(item=>`${item.date}:${item.slot}`)).size,732);
+  assert.ok(entries.every(item=>item.title&&item.sourceReference&&item.scriptureRefs.length));
+  for(let month=1;month<=12;month++)for(let day=1;day<=new Date(Date.UTC(2024,month,0)).getUTCDate();day++){
+    const date=`${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+    for(const slot of ['morning','evening'])assert.ok(entries.some(item=>item.date===date&&item.slot===slot),`${date} ${slot}`);
+  }
+  assert.equal(entries.find(item=>item.date==='02-29'&&item.slot==='morning').sourceReference,
+    ' Pr 27:1 2Co 6:2 Joh 12:35,36 Ec 9:10 Lu 12:19-21 Jas 4:14 |  1Jo 2:17');
+  assert.ok(entries.find(item=>item.date==='01-01'&&item.slot==='morning').scriptureRefs.includes('腓立比书 3:13-14'));
+  assertValidLocalizedReferences(entries,await loadBundledBible(),'Daily Light');
+});
+
+test('all four daily reading resources have matching cards and offline artwork',async()=>{
+  const {readFile,access}=await import('node:fs/promises');
+  const illustrated=dailySources.filter(item=>item.coverIsIllustration);
+  assert.deepEqual(illustrated.map(item=>item.id),['miller-come-ye-apart','daily-light']);
+  for(const source of dailySources){
+    assert.ok(source.coverUrl,`${source.id} card cover`);
+    if(source.coverIsIllustration)await access(new URL(`../public/${source.coverUrl.replace(/^\.\//,'')}`,import.meta.url));
+  }
+  const sw=await readFile(new URL('../public/sw.js',import.meta.url),'utf8');
+  for(const source of illustrated)assert.ok(sw.includes(source.coverUrl.replace(/^\.\//,'./')));
+  const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
+  assert.match(main,/<h2>今日灵修<\/h2>/);
+  assert.match(main,/<h2>足迹<\/h2>/);
+  assert.match(main,/<section class="library-area"><h2>灵修指南<\/h2>/);
+  assert.match(main,/scriptureGuidanceLabel\(profile\)/);
+  assert.match(main,/scriptureScopeLabel\?`\$\{label\} · \$\{profile\.scriptureScopeLabel\}`:label/);
+  assert.match(main,/esc\(scriptureHint\(profile\)\)/);
+  const sources=await readFile(new URL('../src/devotional-sources.ts',import.meta.url),'utf8');
+  assert.match(sources,/scriptureGuidanceLabel\(profile: Pick<Profile,'scriptureGuidance'>\)/);
+});
+
+test('daily source details use the single default-resource controls',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
+  assert.match(main,/defaultResourceActions\(source\)/);
+  assert.match(main,/data-default-resource=/);
+  assert.match(main,/取消默认/);
+  assert.match(main,/设为默认/);
+  assert.doesNotMatch(main,/shelfSettingsOpen|dailyHomeShelfMarkup/);
 });
 
 test('Spurgeon Modern English data includes all dates and both complete reading slots', () => {
@@ -110,6 +243,11 @@ test('Spurgeon devotional typography matches the Prayer chapter reader', async (
   assert.match(styleCss, /\.devotional-reading>div\{font:1\.125rem\/1\.9 var\(--sans\);/);
   assert.match(styleCss, /\.devotional-reading blockquote\{[^}]*font:italic 1\.125rem\/1\.9 var\(--sans\)/);
   assert.match(styleCss, /\.devotional-reading blockquote,\.devotional-reading>div\{font-size:1\.03rem;line-height:1\.9\}/);
+  assert.match(readingCss, /\.daily-home-heading h3 \{[^}]*font:600 22px\/1\.4 var\(--serif\);/);
+  assert.match(readingCss, /\.daily-library \.daily-source-card b \{ font:500 19px\/1\.55 var\(--serif\);/);
+  assert.match(readingCss, /\.resource-info h2 \{ font-size:26px; \}/);
+  assert.match(readingCss, /\.resource-cn-title \{ font:500 19px\/1\.55 var\(--serif\);/);
+  assert.match(readingCss, /\.calendar-head h2 \{ flex:1 0 100%; font-size:21px; \}/);
 });
 
 test('daily devotional choices show scripture text without range selectors', async () => {

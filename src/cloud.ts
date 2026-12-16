@@ -50,6 +50,8 @@ export function createCloud(onUser: (user: User | null) => void, onError: (error
       sessions: (items: RemoteSession[]) => void;
       prayers: (items: RemotePrayer[]) => void;
       favorites: (ids: string[]) => void;
+      dailyHomeShelf: (keys: string[] | undefined) => void;
+      personalDevotionalSettings: (settings: unknown | undefined) => void;
     }): Unsubscribe {
       const stops = [
         onSnapshot(collection(own(uid), 'sessions'), {includeMetadataChanges: true}, snapshot => {
@@ -63,6 +65,14 @@ export function createCloud(onUser: (user: User | null) => void, onError: (error
         onSnapshot(doc(collection(own(uid), 'settings'), 'favorites'), {includeMetadataChanges: true}, snapshot => {
           if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites)
             handlers.favorites((snapshot.data()?.ids ?? []) as string[]);
+        }, report),
+        onSnapshot(doc(collection(own(uid), 'settings'), 'dailyHomeShelf'), {includeMetadataChanges: true}, snapshot => {
+          if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites)
+            handlers.dailyHomeShelf(snapshot.exists() ? (snapshot.data()?.keys ?? []) as string[] : undefined);
+        }, report),
+        onSnapshot(doc(collection(own(uid), 'settings'), 'personalDevotionalSettings'), {includeMetadataChanges: true}, snapshot => {
+          if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites)
+            handlers.personalDevotionalSettings(snapshot.exists() ? snapshot.data() : undefined);
         }, report),
       ];
       return () => stops.forEach(stop => stop());
