@@ -164,6 +164,8 @@ test('all four daily reading resources have matching cards and offline artwork',
   const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
   assert.match(main,/<h2>今日灵修<\/h2>/);
   assert.match(main,/<h2>足迹<\/h2>/);
+  assert.match(main,/calendar-legend-group">祷告 /);
+  assert.doesNotMatch(main,/calendar-legend-group">事项祷告/);
   assert.match(main,/<section class="library-area"><h2>灵修指南<\/h2>/);
   assert.match(main,/scriptureGuidanceLabel\(profile\)/);
   assert.match(main,/scriptureScopeLabel\?`\$\{label\} · \$\{profile\.scriptureScopeLabel\}`:label/);
@@ -172,14 +174,48 @@ test('all four daily reading resources have matching cards and offline artwork',
   assert.match(sources,/scriptureGuidanceLabel\(profile: Pick<Profile,'scriptureGuidance'>\)/);
 });
 
-test('daily source details use the single default-resource controls',async()=>{
+test('default-resource controls appear on resource cards, not daily reading details',async()=>{
   const {readFile}=await import('node:fs/promises');
   const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
-  assert.match(main,/defaultResourceActions\(source\)/);
+  assert.match(main,/dailySourceCard\(source:DailyDevotionalSource\)[\s\S]*?defaultResourceActions\(source,true\)/);
+  const detailStart=main.indexOf('function dailySourceDetail()');
+  const detail=main.slice(detailStart,main.indexOf('\nfunction ',detailStart+10));
+  assert.doesNotMatch(detail,/defaultResourceActions\(source/);
   assert.match(main,/data-default-resource=/);
   assert.match(main,/取消默认/);
   assert.match(main,/设为默认/);
   assert.doesNotMatch(main,/shelfSettingsOpen|dailyHomeShelfMarkup/);
+});
+
+test('common controls share the method metadata row and resource defaults stay compact in the card heading',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
+  const css=await readFile(new URL('../src/reading.css',import.meta.url),'utf8');
+  assert.match(main,/method-card-footer.*commonPresetControl\(p\)/s);
+  assert.match(main,/data-common-preset-menu=/);
+  assert.match(main,/data-common-preset-id=/);
+  assert.match(main,/class="common-preset-choice/);
+  assert.match(main,/aria-label="收起常用方案选项"/);
+  assert.match(main,/daily-source-heading.*defaultResourceActions\(source,true\)/s);
+  assert.match(main,/class="daily-source-open" data-daily-source=/);
+  assert.doesNotMatch(main,/default-resource-badge/);
+  assert.match(main,/清晨.*默认/);
+  assert.match(css,/\.method-card-footer \{ display:flex; align-items:flex-end/);
+  assert.match(css,/\.default-resource-actions\.in-card \{ position:relative/);
+  assert.match(css,/\.daily-source-frame \.daily-source-card \{ position:relative; display:grid/);
+});
+
+test('Keller common setting applies to the method group and stores a preferred plan',async()=>{
+  const keller=profiles.find(profile=>profile.id==='keller-daily-prayer');
+  assert.deepEqual(keller.presets.map(preset=>preset.title),['入门','晨祷','晚祷']);
+  assert.equal(keller.presets.some(preset=>preset.title.includes('分钟')),false);
+  const main=await (await import('node:fs/promises')).readFile(new URL('../src/main.ts',import.meta.url),'utf8');
+  const detailStart=main.indexOf('function methodDetail()');
+  const detail=main.slice(detailStart,main.indexOf('\nfunction ',detailStart+10));
+  assert.match(detail,/method-common-setting.*commonPresetControl\(p\)/s);
+  assert.doesNotMatch(detail,/commonMethodButton\(p,guide\)/);
+  const settings=await (await import('node:fs/promises')).readFile(new URL('../src/personal-devotional-settings.ts',import.meta.url),'utf8');
+  assert.match(settings,/Preferred preset for the common method, not a second common method/);
 });
 
 test('Spurgeon Modern English data includes all dates and both complete reading slots', () => {

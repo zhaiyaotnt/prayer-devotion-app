@@ -66,6 +66,7 @@ let wakeLock: WakeLockSentinel|null = null;
 const today = new Date();
 let calendarYear = today.getFullYear(), calendarMonth = today.getMonth(), calendarDay = localDate(today.toISOString());
 let filtersOpen = false;
+let commonPresetMenuProfileId:string|undefined;
 let devotionalDay = localCalendarDate(new Date());
 let devotionalSlot: ReadingSlot = 'morning';
 type DailyTextReading={key:string;scriptureQuote?:string;text:string[]};
@@ -175,7 +176,7 @@ function calendar(){
   return `<section class="calendar-panel"><div class="calendar-head"><h2>足迹</h2><div><button data-calendar="prev" aria-label="上个月">‹</button><strong>${calendarYear}年${calendarMonth+1}月</strong><button data-calendar="next" aria-label="下个月">›</button></div></div>
     <div class="calendar-weekdays">${['一','二','三','四','五','六','日'].map(x=>`<span>${x}</span>`).join('')}</div>
     <div class="calendar-grid">${Array(offset).fill('<span></span>').join('')}${cells.join('')}</div>
-    <div class="calendar-footer"><span><span class="calendar-legend-group">操练 <i class="legend-dot draft"></i><i class="legend-dot saved"></i></span><span class="calendar-legend-group">事项祷告 <i class="legend-dot prayed-draft"></i><i class="legend-dot prayed"></i></span></span><button class="calendar-today" data-calendar="today">回到今天</button></div>
+    <div class="calendar-footer"><span><span class="calendar-legend-group">操练 <i class="legend-dot draft"></i><i class="legend-dot saved"></i></span><span class="calendar-legend-group">祷告 <i class="legend-dot prayed-draft"></i><i class="legend-dot prayed"></i></span></span><button class="calendar-today" data-calendar="today">回到今天</button></div>
     </section>`;
 }
 function defaultDailySource() {
@@ -240,18 +241,19 @@ function home() {
     `;
 }
 const resourceBooks=[{id:'keller-prayer',title:'祷告',cover:'./images/keller-prayer.jpg',author:'Timothy Keller',englishTitle:'Prayer: Experiencing Awe and Intimacy with God',description:'本书从祷告的必要与本质谈起，继而借历代教会的祷告传统和主祷文，讨论祷告如何成为与神交谈、经历神的途径；后续章节转向默想经文、寻求神的同在与日常祷告操练。',shortDescription:'认识祷告的本质，学习历代教会的默想与祷告方法。',chapters}];
-function defaultResourceActions(source:DailyDevotionalSource) {
+function defaultResourceActions(source:DailyDevotionalSource,inCard=false) {
   const slots=source.slots?.length?source.slots:[undefined];
   const isDefault=personalDevotionalSettings.defaultResourceId===source.id;
-  return `<div class="default-resource-actions" aria-label="${esc(source.shortTitle??source.title)}默认设置">${slots.map(slot=>{
+  return `<div class="default-resource-actions${inCard?' in-card':''}" aria-label="${esc(source.shortTitle??source.title)}默认设置">${slots.map(slot=>{
     const active=isDefault&&(slot?personalDevotionalSettings.defaultSlot===slot.id:!personalDevotionalSettings.defaultSlot);
     const slotLabel=slot?` · ${slot.label}`:'';
-    return `<button class="outline-button default-resource-toggle${active?' is-default':''}" data-default-resource="${esc(source.id)}" data-default-slot="${slot?.id??''}" data-default-active="${active}" aria-label="${active?'取消':'设为'}默认灵修资源：${esc(source.shortTitle??source.title)}${slotLabel}" aria-pressed="${active}">${active?'取消默认':`设为默认${slotLabel}`}</button>`;
+    const label=active?'取消默认':slot?`${slot.id==='morning'?'清晨':'夜间'}默认`:'设为默认';
+    const compactLabel=inCard?(slot?(active?`${slot.id==='morning'?'清晨':'夜间'}✓`:`${slot.id==='morning'?'清晨':'夜间'}`):(active?'默认✓':'设默认')):label;
+    return `<button class="outline-button default-resource-toggle${active?' is-default':''}" data-default-resource="${esc(source.id)}" data-default-slot="${slot?.id??''}" data-default-active="${active}" aria-label="${active?'取消':'设为'}默认灵修资源：${esc(source.shortTitle??source.title)}${slotLabel}" aria-pressed="${active}" title="${active?'取消':'设为'}默认${slotLabel}">${compactLabel}</button>`;
   }).join('')}</div>`;
 }
 function dailySourceCard(source:DailyDevotionalSource) {
-  const selected=personalDevotionalSettings.defaultResourceId===source.id;
-  return `<article class="daily-source-item"><button class="daily-source-card" data-daily-source="${esc(source.id)}">${source.coverUrl?`<span class="daily-cover-frame"><img class="daily-source-cover" data-daily-source="${esc(source.id)}" src="${esc(source.coverUrl)}" alt="${esc(source.title)}${source.coverIsIllustration?'配图':'封面'}" loading="lazy"></span>`:'<span class="daily-source-mark" aria-hidden="true">✳</span>'}<span class="daily-source-copy"><b>${esc(source.shortTitle??source.title)}${selected?'<small class="default-resource-badge">默认</small>':''}</b><small>${esc(source.author)}</small><span class="daily-source-description">${esc(source.description)}</span></span><span aria-hidden="true">→</span></button>${defaultResourceActions(source)}</article>`;
+  return `<article class="daily-source-item"><div class="daily-source-frame"><div class="daily-source-card">${source.coverUrl?`<span class="daily-cover-frame"><img class="daily-source-cover" src="${esc(source.coverUrl)}" alt="${esc(source.title)}${source.coverIsIllustration?'配图':'封面'}" loading="lazy"></span>`:'<span class="daily-source-mark" aria-hidden="true">✳</span>'}<span class="daily-source-copy"><span class="daily-source-heading"><b>${esc(source.shortTitle??source.title)}</b>${defaultResourceActions(source,true)}</span><small>${esc(source.author)}</small><span class="daily-source-description">${esc(source.description)}</span></span><span class="daily-source-arrow" aria-hidden="true">→</span><button class="daily-source-open" data-daily-source="${esc(source.id)}" aria-label="打开《${esc(source.shortTitle??source.title)}》"></button></div></div></article>`;
 }
 function library(){return `${header('书籍','灵修资源')}<section class="library-area"><h2>灵修指南</h2><section class="book-catalog">${resourceBooks.map(book=>`<article class="resource-feature"><img class="resource-cover" src="${book.cover}" width="298" height="450" alt="《${book.title}》英文版封面"><div class="resource-info"><h2>${book.title} · Prayer</h2><p class="resource-author">${book.author}</p><p class="resource-description">${book.shortDescription}</p></div><span class="resource-card-arrow" aria-hidden="true">→</span><button class="resource-card-hitbox" data-book-open="${book.id}" aria-label="打开《${book.title}》目录"></button></article>`).join('')}</section></section><section class="library-area daily-library"><h2>每日灵修</h2>${dailySources.map(dailySourceCard).join('')}</section>`;}
 function bookDetail(){const book=resourceBooks.find(item=>view===`book-${item.id}`);if(!book)return library();return `<div class="method-detail-top"><button class="back-link" data-action="back-to-library">← 灵修资源</button></div>${header('灵修资源 · 目录',`《${book.title}》`,`${book.author} · ${book.englishTitle}`)}<p class="book-detail-description">${book.description}</p><section class="chapter-list"><div class="section-label">目录 <span>${book.chapters.length} 个章节</span></div>${book.chapters.map(ch=>`<button class="chapter-row available" data-chapter="${ch.number}"><span>${String(ch.number).padStart(2,'0')}</span><b>${ch.title} · ${ch.subtitle}</b><small>章节伴读</small></button>`).join('')}</section>`;}
@@ -275,6 +277,18 @@ function commonMethodButton(p:Profile,preset?:Preset) {
     &&(personalDevotionalSettings.commonPresetId??'')===(preset?.id??'');
   return `<button class="outline-button common-method-toggle${active?' is-common':''}" data-default-method="${esc(p.id)}" data-default-preset="${preset?.id??''}" aria-label="${active?'取消':'设为'}常用方法：${esc(p.title)}${preset?` · ${esc(preset.title)}`:''}" aria-pressed="${active}">${active?'取消常用':'设为常用'}</button>`;
 }
+function commonPresetControl(p:Profile) {
+  const presets=p.presets??[];
+  if(!presets.length)return commonMethodButton(p);
+  const isCommon=personalDevotionalSettings.commonMethodId===p.id;
+  if(commonPresetMenuProfileId!==p.id)
+    return `<button class="outline-button common-method-toggle" data-common-preset-menu="${p.id}" aria-expanded="false" aria-controls="common-preset-options-${p.id}">${isCommon?'更改方案':'设为常用'}</button>`;
+  return `<div id="common-preset-options-${p.id}" class="common-preset-options" role="group" aria-label="选择${esc(p.title)}的常用方案">${presets.map(preset=>{
+    const active=isCommon&&personalDevotionalSettings.commonPresetId===preset.id;
+    const label=preset.title.split(' · ')[0];
+    return `<button class="common-preset-choice${active?' is-selected':''}" data-common-preset="${p.id}" data-common-preset-id="${preset.id}" aria-pressed="${active}" title="${esc(preset.title)}">${active?'✓ ':''}${esc(label)}</button>`;
+  }).join('')}${isCommon?`<button class="common-preset-cancel" data-common-preset-cancel="${p.id}" aria-label="取消常用方法">取消</button>`:''}<button class="common-preset-collapse" data-common-preset-collapse="${p.id}" aria-label="收起常用方案选项">×</button></div>`;
+}
 
 function practices() {
   const matching = profiles.filter(profile =>
@@ -288,8 +302,7 @@ function practices() {
   const methodCard=(p:Profile)=>`<article class="method-card"><button class="method-card-main" data-method-open="${p.id}">
       <span class="method-card-title"><span class="method-card-name">${esc(p.title)}${personalDevotionalSettings.commonMethodId===p.id?'<small class="common-method-badge">常用</small>':''}</span><span class="method-card-title-trailing">${recommendedIds.has(p.id)?'<small class="beginner-badge">入门推荐</small>':''}<span class="method-card-arrow" aria-hidden="true">→</span></span></span>
       <span class="method-card-description">${esc(p.shortDescription)}</span>
-      <span class="method-scripture-fit">${esc(scriptureHint(p))}</span>
-    </button>${p.presets?.length?`<button class="outline-button common-method-toggle" data-method-open="${p.id}">选择常用方案</button>`:commonMethodButton(p)}</article>`;
+    </button><div class="method-card-footer"><span class="method-scripture-fit">${esc(scriptureHint(p))}</span>${commonPresetControl(p)}</div></article>`;
   const groups=methodCategories.map(section=>{
     const sectionProfiles=section.ids.map(id=>profiles.find(profile=>profile.id===id)).filter((profile):profile is Profile=>!!profile&&matchingIds.has(profile.id));
     return sectionProfiles.length?`<section class="method-category"><h2>${section.title}</h2><p>${section.description}</p><div class="method-catalog">${sectionProfiles.map(methodCard).join('')}</div></section>`:'';
@@ -325,11 +338,12 @@ function methodDetail() {
       <p class="method-detail-description">${esc(p.shortDescription)}</p>
       <div class="method-card-tags detail-tags" aria-label="方法标签">${[...p.activities.filter(tag=>tag!=='安静默观'),...p.focus,...(profileCategoryTitle(p.id)?[profileCategoryTitle(p.id)!]:[])].map(tag => `<span>${esc(tag)}</span>`).join('')}<span class="scripture-guidance-tag">${esc(scriptureHint(p))}</span></div>
       <section class="method-how"><h2>如何使用</h2><p>${p.scripture==='required'?(p.defaultScripture?`已自动预填${p.defaultScripture}，可按需要调整。`:'此方法以经文为基础，请先选择经文。'):p.scriptureGuidance==='recommended'?'建议结合经文操练，也可以不选经文开始。':'经文可选，也可以直接根据个人处境操练。'}${p.layout==='ordered'?'大纲按顺序排列，可按需要停留或跳过。':'各主题可以自由选用，无须依次完成。'}记录也是可选的。</p>${p.usage?`<p>${esc(p.usage)}</p>`:''}</section>
+      ${p.presets?.length?`<section class="method-common-setting"><div><b>常用方法</b><small>${personalDevotionalSettings.commonMethodId===p.id?`首页快捷开始方案：${esc(p.presets.find(item=>item.id===personalDevotionalSettings.commonPresetId)?.title??'')}`:'设为常用后，选择一个首页快捷开始方案。'}</small></div>${commonPresetControl(p)}</section>`:''}
       <section class="method-detail-guide">
         <h2>方法大纲</h2>
         ${outlineStyle === 'cycle' ? '<p class="outline-cycle">读经 ⇄ 默想 ⇄ 祷告</p>' : ''}
         ${p.steps.length || p.presets ? guides.map(guide => `<section class="guide">
-          ${p.presets ? `<div class="preset-heading"><h3>${guide.title}</h3><div class="preset-actions">${startButton(guide)}${commonMethodButton(p,guide)}</div></div>` : ''}
+          ${p.presets ? `<div class="preset-heading"><h3>${guide.title}</h3><div class="preset-actions">${startButton(guide)}</div></div>` : ''}
           ${methodOutline(guide.steps, outlineStyle === 'ordered', p.presets ? 'h4' : 'h3')}
         </section>`).join('') : methodOutline([
           {id: 'choose', title: '选择起点', prompt: '可选择经文，或从已有的默想和祷告主题开始。'},
@@ -1265,6 +1279,26 @@ async function handleClick(el: HTMLElement) {
     await setCommonMethod(el.dataset.defaultMethod,el.dataset.defaultPreset||undefined,el.getAttribute('aria-pressed')==='true');
     return;
   }
+  if (el.dataset.commonPresetMenu) {
+    commonPresetMenuProfileId=commonPresetMenuProfileId===el.dataset.commonPresetMenu?undefined:el.dataset.commonPresetMenu;
+    render();
+    return;
+  }
+  if (el.dataset.commonPreset) {
+    commonPresetMenuProfileId=undefined;
+    await setCommonMethod(el.dataset.commonPreset,el.dataset.commonPresetId);
+    return;
+  }
+  if (el.dataset.commonPresetCollapse) {
+    commonPresetMenuProfileId=undefined;
+    render();
+    return;
+  }
+  if (el.dataset.commonPresetCancel) {
+    commonPresetMenuProfileId=undefined;
+    await setCommonMethod(el.dataset.commonPresetCancel,undefined,true);
+    return;
+  }
   if (dailySource) {
     const source=dailySources.find(item=>item.id===dailySource);
     devotionalDay=localCalendarDate(new Date());
@@ -1722,5 +1756,5 @@ function dailySourceDetail(){
     +'<section class="daily-source-detail"><p>'+esc(source.description)+'</p>'
     +(source.bookUrl?'<p><a href="'+esc(source.bookUrl)+'" target="_blank" rel="noreferrer">查看出版社版本与完整文本 ↗</a></p>':'')
     +slots+'<label class="daily-date-label">日期<input type="date" data-daily-date value="'+esc(devotionalDay)+'"></label>'
-    +defaultResourceActions(source)+title+references+(entry?dailyPassageMarkup(entry):'')+devotional+practice+'</section>';
+    +title+references+(entry?dailyPassageMarkup(entry):'')+devotional+practice+'</section>';
 }

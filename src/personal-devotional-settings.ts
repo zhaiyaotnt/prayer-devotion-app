@@ -4,7 +4,9 @@ import { profiles } from './profiles.ts';
 export type PersonalDevotionalSettings = {
   defaultResourceId?: string;
   defaultSlot?: ReadingSlot;
+  /** The method group saved as common. */
   commonMethodId?: string;
+  /** Preferred preset for the common method, not a second common method. */
   commonPresetId?: string;
 };
 

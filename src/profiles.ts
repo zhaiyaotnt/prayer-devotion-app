@@ -58,7 +58,7 @@ const dailyWordPrayer: Step = {
   id: 'word-prayer', title: '经文祷告', prompt: '把所默想的经文真理化为向神的祷告。'
 };
 const dailyPresets: Preset[] = [
-  { id: 'starter', title: '入门 · 约15分钟', steps: [
+  { id: 'starter', title: '入门', steps: [
     dailyPreparation,
     { id: 'meditation', title: '读经与默想', prompt: '选一项真理，用一句话记录。', choices: [
       { title: '赞美', prompt: '这项真理如何引导我赞美神？' },
@@ -69,7 +69,7 @@ const dailyPresets: Preset[] = [
     { id: 'free-prayer', title: '自由祷告', prompt: '自由向神祈求和感恩。' },
     { id: 'closing-praise', title: '以赞美结束', prompt: '以赞美结束本次操练。' }
   ] },
-  { id: 'morning', title: '晨祷 · 约25分钟', steps: [
+  { id: 'morning', title: '晨祷', steps: [
     dailyPreparation,
     { id: 'meditation', title: '读经与默想', prompt: '反复阅读，留意关于神、自己、命令、榜样和应许的教导，选出最触动的一项真理。', choices: [
       { title: '赞美', prompt: '这项真理如何引导我赞美神？' },
@@ -82,7 +82,7 @@ const dailyPresets: Preset[] = [
     { id: 'free-prayer', title: '自由祷告', prompt: '为迫切的需要祈求，也可献上赞美、感恩、认罪或代祷。' },
     { id: 'contemplation', title: '安静默观', prompt: '在所领受的真理中安静注目神、敬拜与安息。', optional: '若仍感到枯干，可为当天所得的真理感谢神，并求他按自己的时间亲近你。' }
   ] },
-  { id: 'evening', title: '晚祷 · 约15分钟', steps: [
+  { id: 'evening', title: '晚祷', steps: [
     { id: 'preparation', title: '预备', prompt: '求神帮助。' },
     { id: 'psalm-prayer', title: '读诗篇并祷告', prompt: '读一篇诗篇，将所读的诗句化为自己的祷告。' },
     { id: 'review', title: '回顾与认罪', prompt: '回顾今天的罪与不足，在神面前承认。' },
@@ -462,7 +462,7 @@ export const profiles: Profile[] = [
     focus: ['每日灵修'],
     layout: 'ordered', showAllPrompts: true, guideLabel: '日课引导', scripture: 'required',
     sources: [[15, 'daily-prayer-source', '凯勒的每日祷告框架与三个方案'], [14, 'evening-trust-source', '晚间交托的相关教导']],
-    usage: '任选一个原著方案。所标时间供参考；可以跳过提示或提前结束。',
+    usage: '任选一个方案；可以跳过提示或提前结束。',
     examples: ['诗篇 63:1–3 · 晨间亲近神。', '诗篇 4 篇 · 晚间交托。'],
     fullExamples: [{
       id: 'psalm-63-starter', title: '诗篇 63:1–3 · 入门方案', scriptureRef: '诗篇 63:1–3', presetId: 'starter',
