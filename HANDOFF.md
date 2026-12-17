@@ -3,7 +3,7 @@
 - 经文优先准备页的兼容方法下拉菜单按「方法」Tab 顺序显示 optgroup：综合灵修、祷告操练、内心预备与省察、自由灵修。每组仅列出兼容当前经文的方法；凯勒的多个方案保留为组内独立选项。
 - 新增分组行为回归断言。Node 26.13.1 arm64 下 `npm test` 50/50、`npm run build`、`git diff --check` 通过。构建仍提示主 JS chunk 超过 Vite 500 kB 提醒阈值。
 - 本地 `http://127.0.0.1:5180/` 手机视口实查下拉菜单，分类标签、方法顺序及兼容筛选正常。没有开始操练或修改本地草稿/偏好。
-- 本次未提交、推送或部署。
+- 应用提交 `9baf894` 已推送到 `origin/main`。Firebase Hosting 项目 `devotional-517204` 发布成功，共 24 个静态文件；线上 `https://devotional-517204.web.app/`、`/data/daily_light_index.json` 均返回 HTTP 200。线上 Service Worker 标记为 `git-9baf894-8946faeb501e`，HTML 引用本次构建的 JS/CSS。
 
 # Latest handoff — 2026-12-16 · 经文优先方法选择区简化
 
