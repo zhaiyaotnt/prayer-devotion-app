@@ -1,9 +1,10 @@
-# Latest handoff — 2026-12-16 · 移除每日灵修详情页默认按钮
+# Latest handoff — 2026-12-16 · 移除默认按钮并发布
 
 - 每日灵修资源详情页不再显示「设为默认／取消默认」控件；资源列表卡片仍可管理默认资源与早晚时段。日期选择器下方间距收至 10px，接续经文引用时没有留下操作按钮的空位。
 - Node 26.13.1 arm64 下 `npm test` 47/47、`npm run build`、`git diff --check` 通过。构建仍提示主 JS chunk 约 1.17 MB，超过 Vite 500 kB 提醒阈值。
 - 本地 `http://127.0.0.1:5180/` 在 390px 手机视口检查 New Morning Mercies 详情，未显示默认按钮，日期至经文引用间距约 16px。测试保留了资源卡片设置入口。
-- 本次未提交、推送或部署。
+- 应用更改提交 `1cbfa28` 已推送至 `origin/main`。Firebase Hosting 项目 `devotional-517204` 发布成功，共 24 个静态文件，线上 `https://devotional-517204.web.app/` 返回 HTTP 200。线上 HTML 引用本次构建的 JS/CSS，线上及本地 Service Worker 版本均为 `git-1cbfa28-cc2063af3e0d`。
+- 部署后只更新了此交接记录，应用代码与已发布构建一致。
 
 # Latest handoff — 2026-12-16 · 首页祷告入口与足迹图例间距
 
