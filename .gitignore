@@ -8,3 +8,7 @@ output/
 !.env.example
 jingshi-backup-*.json
 jingshi-notes.md
+
+# Local implementation specs
+/docs/devotional-ui-methods-implementation.md
+/docs/devotional-v2-implementation-spec.md

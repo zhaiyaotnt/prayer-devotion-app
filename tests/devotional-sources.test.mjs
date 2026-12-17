@@ -169,7 +169,7 @@ test('all four daily reading resources have matching cards and offline artwork',
   assert.match(main,/<section class="library-area"><h2>灵修指南<\/h2>/);
   assert.match(main,/scriptureGuidanceLabel\(profile\)/);
   assert.match(main,/scriptureScopeLabel\?`\$\{label\} · \$\{profile\.scriptureScopeLabel\}`:label/);
-  assert.match(main,/esc\(scriptureHint\(profile\)\)/);
+  assert.match(main,/esc\(scriptureHint\(option\.profile\)\)/);
   const sources=await readFile(new URL('../src/devotional-sources.ts',import.meta.url),'utf8');
   assert.match(sources,/scriptureGuidanceLabel\(profile: Pick<Profile,'scriptureGuidance'>\)/);
 });
@@ -185,6 +185,41 @@ test('default-resource controls appear on resource cards, not daily reading deta
   assert.match(main,/取消默认/);
   assert.match(main,/设为默认/);
   assert.doesNotMatch(main,/shelfSettingsOpen|dailyHomeShelfMarkup/);
+});
+
+test('home offers scripture-first and method-first flows with a lightweight draft link',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
+  const home=main.slice(main.indexOf('function home()'),main.indexOf('\nconst resourceBooks',main.indexOf('function home()')));
+  assert.match(home,/entry\('data-view="scripture-practice"','从经文开始'/);
+  assert.match(home,/entry\('data-view="practices"','从方法开始'/);
+  assert.match(home,/entry\('data-view="today-prayer"', '祷告清单'/);
+  assert.match(home,/继续未完成 \(\$\{drafts\.length\}\)/);
+  assert.doesNotMatch(home,/继续灵修|开始灵修操练/);
+  assert.match(main,/function scripturePreparationPage\(\)[\s\S]*?rangePointFields\('start'[\s\S]*?details class="scripture-preparation-preview"[\s\S]*?data-scripture-method/);
+  assert.match(main,/if\(action==='start-scripture-practice'\)[\s\S]*?await start\(profile,preset,undefined,range\)/);
+  assert.match(main,/function compatibleMethodsForReferences\(scriptureRefs:string\[\]\)[\s\S]*?dailyEntryReferencesAllowed/);
+  assert.match(main,/async function start\(profile: Profile, preset\?: Preset, dailyContext\?:DailyStartContext, scriptureRange\?:PassageRange\)/);
+  assert.match(main,/view === 'today-drafts' \? todayDraftsPage\(\)/);
+});
+
+test('scripture-first sessions lead with selected scripture and keep source controls tucked away',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
+  assert.match(main,/const scriptureFirstSession=sessionReturn==='scripture-practice'/);
+  assert.match(main,/scripture-step-compact[\s\S]*?本次经文[\s\S]*?passage-preview[\s\S]*?data-action="expand-scripture"/);
+  assert.match(main,/data-action="collapse-scripture"[\s\S]*?经文来源/);
+  assert.match(main,/case 'expand-scripture': scripturePanelExpanded=true/);
+  assert.match(main,/case 'collapse-scripture': scripturePanelExpanded=false/);
+  assert.match(main,/async function backFromSession\(\)[\s\S]*?scripturePreparation=\{range:structuredClone\(current\.passageRange\),methodKey:/);
+});
+
+test('scripture preparation groups compatible methods in method-library category order',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const main=await readFile(new URL('../src/main.ts',import.meta.url),'utf8');
+  assert.match(main,/function methodOptionsMarkup\([\s\S]*?methodCategories\.map\(section=>[\s\S]*?ids\.includes\(option\.profile\.id/);
+  assert.match(main,/<optgroup label="\$\{esc\(section\.title\)\}"/);
+  assert.match(main,/<optgroup label="自由灵修">/);
 });
 
 test('common controls share the method metadata row and resource defaults stay compact in the card heading',async()=>{

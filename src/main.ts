@@ -4,7 +4,7 @@ import { watchUpdates } from './pwa-update';
 import './reading.css';
 import { chapters } from './chapter';
 import { esc } from './html';
-import { homeDevotion, localDate, renderAfterSync } from './devotion';
+import { localDate, renderAfterSync, todayDraftSessions } from './devotion';
 import { prayerDateLabel, isFrequency, isPrayer, mergePrayers, managePrayers, dailyPrayers, checklistItems, todayPrayerStatus, toggleDay, type Prayer } from './prayers';
 import { createCloud, cloudConfigured } from './cloud';
 import { editTransaction, enqueue, flush, keyFor, result, transactionComplete } from './outbox';
@@ -25,6 +25,8 @@ mobileNavRoot.className = 'mobile-nav';
 mobileNavRoot.setAttribute('aria-label', '主要导航');
 document.body.append(mobileNavRoot);
 let view = 'home', chosenProfile: Profile|null = null, current: Session|null = null, journal: Session[] = [], storageError = '', pendingImport: {sessions: Session[]; favorites: string[]; prayers:Prayer[]; dailyHomeShelf?:string[]; personalDevotionalSettings?:PersonalDevotionalSettings}|null = null, focused = false;
+let scripturePreparation:{range?:PassageRange;methodKey:string;previewOpen:boolean}={methodKey:'',previewOpen:true};
+let scripturePanelExpanded = false;
 let backupOpen = false;
 let bookOpenedAt = 0;
 let openExample: { profileId: string; exampleId: string } | null = null;
@@ -142,7 +144,7 @@ const iconPaths: Record<string,string> = {home:'<path d="m3 10 9-7 9 7v10a1 1 0 
 iconPaths.account = '<circle cx="12" cy="8" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>';
 function icon(name:string){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[name]}</svg>`;}
 const sections = [['home','今日'],['library','资源'],['practices','方法'],['journal','笔记']];
-function navButtons(){const active=view==='prayer-management'?(prayerReturn==='journal'?'journal':'home'):view==='today-prayer'?'home':view.startsWith('chapter-')||view.startsWith('book-')?'library':view.startsWith('method-')?'practices':['session','ended'].includes(view)?'journal':view;return sections.map(([id,label])=>`<button class="nav-item ${id===active?'on':''}" data-view="${id}"><span class="nav-glyph">${icon(id)}</span>${label}</button>`).join('');}
+function navButtons(){const active=view==='prayer-management'?(prayerReturn==='journal'?'journal':'home'):['today-prayer','scripture-practice','today-drafts'].includes(view)?'home':view.startsWith('chapter-')||view.startsWith('book-')?'library':view.startsWith('method-')?'practices':['session','ended'].includes(view)?'journal':view;return sections.map(([id,label])=>`<button class="nav-item ${id===active?'on':''}" data-view="${id}"><span class="nav-glyph">${icon(id)}</span>${label}</button>`).join('');}
 function nav(){return `<aside class="rail"><button class="brand" data-view="home"><img class="brand-mark" src="./images/day-night-192.png" width="36" height="36" alt=""><span>昼夜思想<small>我的灵修指引</small></span></button><nav>${navButtons()}</nav><div class="rail-bottom"><div class="privacy"><span class="lock">⌑</span><div><b>${accountId ? '已登录 · 云端同步' : '访客 · 仅此设备'}</b><small>${accountId ? '笔记保存在本机与云端' : '记录不会上传或同步'}</small></div></div></div></aside>`;}
 function header(kicker:string,title:string,sub='',action=''){return `<div class="page-head"><div><div class="eyebrow">${kicker}</div><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div>${action ? `<button class="round-action" aria-label="备份与恢复" data-action="backup">${action}</button>` : ''}</div>`}
 function sessionPreview(s:Session){return Object.values(s.notes).find(note=>note.trim())?.trim().slice(0,78) || '';}
@@ -212,17 +214,16 @@ function defaultDailyResourceMarkup(day:string) {
 }
 function home() {
   const day = localDate(stamp());
-  const resume = homeDevotion(journal, day);
+  const drafts = todayDraftSessions(journal, day);
   const entry = (action:string, title:string, detail='') => `<button class="routine-entry" ${action}><span>${title}</span>${detail ? `<small>${esc(detail)}</small>` : ''}<span class="routine-arrow" aria-hidden="true">→</span></button>`;
-  const resumeEntry = resume.open > 0 ? entry(resume.action, '继续灵修', resume.detail) : '';
+  const resumeLink = drafts.length
+    ? `<button class="home-resume-link" ${drafts.length===1?`data-open="${esc(drafts[0].id)}"`:'data-view="today-drafts"'}>继续未完成 (${drafts.length})</button>`
+    : '';
   const {completed, total} = todayPrayerStatus(prayers, day);
   const prayerDetail = total ? (completed < total ? `${total-completed} 项待祷告` : '今日事项已祷告') : '';
   const prayer = entry('data-view="today-prayer"', '祷告清单', prayerDetail);
-  const common=commonMethodChoice(),reading=defaultDailyReading(day),compatible=compatibleCommonMethod(reading);
-  const practiceAction=compatible
-    ? 'data-action="start-home-practice"'
-    : common ? `data-view="method-${common.profile.id}"` : 'data-view="practices"';
-  const practiceDetail=common?`常用方法 · ${common.profile.title}${common.preset?` · ${common.preset.title}`:''}`:'';
+  const scriptureEntry=entry('data-view="scripture-practice"','从经文开始','先选经文，再选方法');
+  const methodEntry=entry('data-view="practices"','从方法开始','先选方法，再按需选经文');
   const date = new Intl.DateTimeFormat('zh-CN', {month: 'long', day: 'numeric', weekday: 'long'}).format(new Date());
   const accountStatus = accountId ? '已登录' : '访客';
   return `<div class="home-heading">${header(date, '昼夜思想')}<button class="settings-trigger account-trigger${accountId ? ' signed-in' : ''}" data-action="settings" aria-label="${accountStatus}，打开设置">${icon('account')}<span>${accountStatus}</span></button></div>
@@ -232,13 +233,17 @@ function home() {
     </div></div>
     <div class="home-paths">
       <section class="home-start">
-        <div class="home-section-heading"><h2>今日灵修</h2></div>
+        <div class="home-section-heading"><h2>今日灵修</h2>${resumeLink}</div>
         ${defaultDailyResourceMarkup(day)}
-        <div class="routine-list home-entry-list">${resumeEntry}${entry(practiceAction,'开始灵修操练',practiceDetail)}${prayer}</div>
+        <div class="routine-list home-entry-list">${scriptureEntry}${methodEntry}${prayer}</div>
       </section>
     </div>
     ${calendar()}
     `;
+}
+function todayDraftsPage() {
+  const drafts=todayDraftSessions(journal,localDate(stamp()));
+  return `<div class="method-detail-top"><button class="back-link" data-view="home">← 今日</button></div>${header('今日灵修','继续未完成','今天尚未完成的操练可以从这里恢复。')}${drafts.length?`<div class="today-draft-list">${drafts.map(session=>`<article class="journal-item"><div class="journal-date"><time datetime="${esc(session.updatedAt??session.createdAt)}">${new Date(session.updatedAt??session.createdAt).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}</time></div><button class="journal-content" data-open="${esc(session.id)}"><b>${esc(session.profileTitle)}${session.presetTitle?` · ${esc(session.presetTitle)}`:''}</b><span>${esc(session.scripture||'未选经文')} · 未完成</span></button></article>`).join('')}</div>`:'<p class="empty-journal">今天没有未完成的操练。</p>'}`;
 }
 const resourceBooks=[{id:'keller-prayer',title:'祷告',cover:'./images/keller-prayer.jpg',author:'Timothy Keller',englishTitle:'Prayer: Experiencing Awe and Intimacy with God',description:'本书从祷告的必要与本质谈起，继而借历代教会的祷告传统和主祷文，讨论祷告如何成为与神交谈、经历神的途径；后续章节转向默想经文、寻求神的同在与日常祷告操练。',shortDescription:'认识祷告的本质，学习历代教会的默想与祷告方法。',chapters}];
 function defaultResourceActions(source:DailyDevotionalSource,inCard=false) {
@@ -484,6 +489,26 @@ function dailyPassageMarkup(entry: DailyDevotionalEntry|undefined) {
 }
 function selectOptions(options:{value:string;label:string}[],selected:string,placeholder:string,disabled=false){return `<option value="">${placeholder}</option>${options.map(o=>`<option value="${esc(o.value)}" ${o.value===selected?'selected':''}>${esc(o.label)}</option>`).join('')}`;}
 function rangePointFields(side:'start'|'end',label:string,point:PassagePoint|undefined){const book=point?bibleBooks[point.book]:undefined;const chapter=point?book?.chapters[point.chapter-1]:undefined;return `<fieldset class="range-point"><legend>${label}</legend><label>${label}书卷<select data-range="${side}-book" aria-label="${label}书卷">${selectOptions(bibleBooks.map((b,i)=>({value:String(i),label:b.name})).filter(b=>!chosenProfile?.psalmsOnly||b.label==='诗篇'),point?String(point.book):'','选择书卷')}</select></label><label>章<select data-range="${side}-chapter" aria-label="${label}章" ${book?'':'disabled'}>${selectOptions(book?.chapters.map((_,i)=>({value:String(i+1),label:String(i+1)}))||[],point?String(point.chapter):'','章',!book)}</select></label><label>节<select data-range="${side}-verse" aria-label="${label}节" ${chapter?'':'disabled'}>${selectOptions(chapter?.map((_,i)=>({value:String(i+1),label:String(i+1)}))||[],point?String(point.verse):'','节',!chapter)}</select></label></fieldset>`;}
+function scripturePreparationPage() {
+  const range=scripturePreparation.range,valid=rangeIsValid(range),methods=valid?methodsForScriptureRange(range):[];
+  const saved=methods.find(item=>methodOptionKey(item)===scripturePreparation.methodKey);
+  const selected=saved??methods.find(item=>methodOptionKey(item)===preferredMethodKey(methods));
+  const selectedKey=selected?methodOptionKey(selected):'';
+  const reference=valid?formatReference(range):'';
+  return `<div class="method-detail-top"><button class="back-link" data-view="home">← 今日</button></div>${header('灵修准备','从经文开始','先选择经文，再选择兼容的操练方法。')}
+    <section class="scripture-preparation-page">
+      <section class="scripture-preparation-passage"><div class="section-label">选择经文范围</div><p class="translation-credit">从本地和合本选择书卷、章节和经节。</p>
+        <div class="passage-range-picker">${rangePointFields('start','起始',range?.start)}${rangePointFields('end','结束',range?.end)}</div>
+        ${bibleLoadError?`<p class="passage-error">${esc(bibleLoadError)}</p>`:''}
+        ${valid?`<details class="scripture-preparation-preview" data-scripture-preview ${scripturePreparation.previewOpen?'open':''}><summary>${esc(reference)} · 经文正文</summary><figure class="passage-preview"><figcaption><b>${esc(reference)}</b><span>和合本（简体）</span></figcaption><blockquote class="scripture-quote">${quoteMarkup(range,passageText(range))}</blockquote></figure></details>`:''}
+      </section>
+      <section class="scripture-preparation-method">
+        <select data-scripture-method aria-label="选择灵修方法" ${valid&&methods.length?'':'disabled'}>${methodOptionsMarkup(methods,selectedKey,valid?'选择灵修方法':'请先选择完整经文')}</select>
+        ${!valid?'<p class="scripture-preparation-hint">请先完成经文范围选择。</p>':!methods.length?'<p class="scripture-preparation-hint">当前经文没有符合适配规则的方法。</p>':selected?`<p class="scripture-preparation-description">${esc(selected.profile.shortDescription)}${selected.preset?`<small>所选方案 · ${esc(selected.preset.title)}</small>`:''}</p>`:''}
+        <button class="dark-button scripture-preparation-start" data-action="start-scripture-practice" ${selected?'':'disabled'}>开始操练 →</button>
+      </section>
+    </section>`;
+}
 function scriptureForm() {
   if (!current || !chosenProfile) return '';
   const s = current;
@@ -496,6 +521,12 @@ function scriptureForm() {
   if (focused) return (dailyQuote||quote) ? `<section class="focus-scripture">
     <div class="eyebrow">${esc(ref)} · ${translation}</div>${dailyQuote||`<blockquote class="scripture-quote">${quote}</blockquote>`}
   </section>` : '';
+  const scriptureFirstSession=sessionReturn==='scripture-practice';
+  if(scriptureFirstSession&&!scripturePanelExpanded)return `<section class="scripture-step scripture-step-compact">
+    <div class="section-label">本次经文</div>
+    ${quote?`<figure class="passage-preview"><figcaption><b>${esc(ref)}</b><span>${translation}</span></figcaption><blockquote class="scripture-quote">${quote}</blockquote></figure>`:`<p class="translation-credit">${esc(ref||'尚未选择经文')}</p>`}
+    <button class="text-button scripture-change-link" data-action="expand-scripture" aria-expanded="false">更换经文</button>
+  </section>`;
   const sourcePolicy=dailySourcePolicy(p,s.presetId);
   const sourceDay=s.devotionalOrigin?.entryDate??localCalendarDate(new Date(s.createdAt));
   const psalmsOnly=p.psalmsOnly||(p.id==='keller-daily-prayer'&&s.presetId==='evening');
@@ -510,6 +541,7 @@ function scriptureForm() {
     .sort((a,b)=>Number(b.source.id===personalDevotionalSettings.defaultResourceId&&(b.slot?.id??'')===(personalDevotionalSettings.defaultSlot??''))-Number(a.source.id===personalDevotionalSettings.defaultResourceId&&(a.slot?.id??'')===(personalDevotionalSettings.defaultSlot??'')));
   const dailyOriginKey=s.devotionalOrigin?`${s.devotionalOrigin.sourceId}:${s.devotionalOrigin.slot??'-'}`:'';
   return `<section class="scripture-step">
+    ${scriptureFirstSession?'<button class="text-button scripture-change-link" data-action="collapse-scripture" aria-expanded="true">收起经文选择</button>':''}
     <div class="section-label">${s.devotionalOrigin ? '每日灵修经文' : p.scripture === 'required' ? '选择经文范围' : '经文（可选）'}</div>
     ${sourcePolicy!=='disabled'?`<fieldset class="scripture-origin"><legend>经文来源</legend><label><input type="radio" name="scripture-origin" value="custom" ${s.devotionalOrigin||s.scriptureOriginChoice==='none'||p.scripture==='optional'&&!s.scripture&&s.scriptureOriginChoice!=='custom'?'':'checked'}> 自定义经文</label>${p.scripture==='optional'?`<label><input type="radio" name="scripture-origin" value="none" ${!s.devotionalOrigin&&!s.scripture&&s.scriptureOriginChoice!=='custom'?'checked':''}> 不使用经文</label>`:''}${usableDailyEntries.map(item=>{const selectionKey=`${item.source.id}:${item.slot?.id??'-'}`,isDefault=item.source.id===personalDevotionalSettings.defaultResourceId&&(item.slot?.id??'')===(personalDevotionalSettings.defaultSlot??'');return `<label><input type="radio" name="scripture-origin" value="daily:${item.source.id}:${item.slot?.id??'-'}" ${dailyOriginKey===selectionKey?'checked':''}> ${esc(item.source.title)}${item.slot?` · ${esc(item.slot.sessionLabel)}`:''} · ${esc(sourceDay)} · ${esc(dailyEntryReferenceLabel(item.entry))}${isDefault?' · 默认资源':''}</label>`;}).join('')}${usableDailyEntries.length?'':`<small>${!dailyCandidates.length?'当天没有每日灵修索引条目':!parseableDailyEntries.length?'当天引用无法由本地经文数据解析':psalmsOnly&&parseableDailyEntries.length?'当天引用不符合此方案的诗篇限制':'当天暂无可用引用'}；你仍可手动选择经文。</small>`}</fieldset>`:''}
     ${p.allowManualScripture || s.manualScripture ? `<button class="outline-button scripture-mode" data-action="scripture-mode">
@@ -610,6 +642,8 @@ function render() {
     : view === 'library' ? library()
     : view.startsWith('daily-') ? dailySourceDetail()
     : view.startsWith('book-') ? bookDetail()
+    : view === 'scripture-practice' ? scripturePreparationPage()
+    : view === 'today-drafts' ? todayDraftsPage()
     : view === 'practices' ? practices()
     : view.startsWith('method-') ? methodDetail()
     : view === 'journal' ? journalPage()
@@ -627,6 +661,7 @@ function navigate(destination: string, returnTo: MethodReturn|null = null) {
   if (destination === 'prayer-management') prayerReturn = view === 'today-prayer' ? view : 'journal';
   if (destination === 'journal') journalPanel = view === 'prayer-management' && prayerReturn === 'journal' ? 'prayers' : 'notes';
   if (destination === 'today-prayer' && view !== 'prayer-management') standalonePrayerDay = '';
+  if (destination === 'scripture-practice') scripturePreparation={methodKey:'',previewOpen:true};
   view = destination;
   methodReturn = returnTo;
   current = null;
@@ -647,9 +682,19 @@ function applyDailyEntryToSession(session:Session,context:DailyStartContext) {
   delete session.scriptureOriginChoice;
   return true;
 }
-async function start(profile: Profile, preset?: Preset, dailyContext?:DailyStartContext) {
+function applyPassageToSession(session:Session,range:PassageRange) {
+  if(!rangeIsValid(range))return false;
+  session.passageRange=structuredClone(range);
+  session.scripture=formatReference(range);
+  session.passageText=passageText(range);
+  session.scriptureOriginChoice='custom';
+  delete session.devotionalOrigin;
+  return true;
+}
+async function start(profile: Profile, preset?: Preset, dailyContext?:DailyStartContext, scriptureRange?:PassageRange) {
   chosenProfile = preset ? {...profile, steps: preset.steps} : profile;
   focused = false;
+  scripturePanelExpanded=false;
   sessionReturn = view;
   const range = parseReference(profile.defaultScripture || '');
   const now = stamp();
@@ -665,6 +710,8 @@ async function start(profile: Profile, preset?: Preset, dailyContext?:DailyStart
   };
   if(dailyContext){
     if(!applyDailyEntryToSession(current,dailyContext))return;
+  }else if(scriptureRange){
+    if(!applyPassageToSession(current,scriptureRange))return;
   }else if(shouldAutoFillDefaultReading(profile)){
     const reading=defaultDailyReading(localDate(now));
     const compatible=reading&&dailyMethodsForEntry(reading.entry).some(item=>item.profile.id===profile.id&&(item.preset?.id??'')===(preset?.id??''));
@@ -722,7 +769,7 @@ function openSession(id: string) {
     layout: s.profileLayout, scripture: s.scriptureRequirement,
     showAllPrompts: ['luther-fourfold', 'lords-prayer-expansion'].includes(s.profileId) || !!s.showAllPrompts, steps: s.promptSnapshot
   };
-  sessionReturn = 'journal';
+  sessionReturn = view;
   view = 'session';
   focused = false;
   render();
@@ -1214,6 +1261,21 @@ async function finishSession() {
   navigate(previousStatus === 'draft' ? 'ended' : 'journal');
 }
 
+async function backFromSession() {
+  if(!(await persist()))return;
+  if(sessionReturn==='scripture-practice'&&current?.passageRange){
+    scripturePreparation={range:structuredClone(current.passageRange),methodKey:`${current.profileId}|${current.presetId??''}`,previewOpen:true};
+    view='scripture-practice';
+    current=null;
+    chosenProfile=null;
+    focused=false;
+    render();
+    window.scrollTo(0,0);
+    return;
+  }
+  navigate(sessionReturn);
+}
+
 async function updatePrayers(change:(items:Prayer[]) => Prayer[]) {
   const generation = accountSwitch;
   const db = await dbPromise;
@@ -1318,10 +1380,14 @@ async function handleClick(el: HTMLElement) {
     await start(profile,preset,{source,entry,day:devotionalDay,slot});
     return;
   }
-  if(action==='start-home-practice') {
-    const choice=commonMethodChoice(),reading=defaultDailyReading(localDate(stamp()));
-    if(!choice||!compatibleCommonMethod(reading)||!await persist())return;
-    await start(choice.profile,choice.preset);
+  if(action==='start-scripture-practice') {
+    const range=scripturePreparation.range,key=scripturePreparation.methodKey;
+    if(!rangeIsValid(range)||!key)return;
+    const [profileId,presetId]=key.split('|'),profile=profiles.find(item=>item.id===profileId);
+    const preset=profile?.presets?.find(item=>item.id===presetId);
+    const option=methodsForScriptureRange(range).find(item=>methodOptionKey(item)===key);
+    if(!profile||profile.presets?.length&&!preset||!option)return;
+    await start(profile,preset,undefined,range);
     return;
   }
   if (el.dataset.devotionalSlot) { devotionalSlot=el.dataset.devotionalSlot as ReadingSlot; render(); return; }
@@ -1442,7 +1508,9 @@ async function handleClick(el: HTMLElement) {
         app.querySelector<HTMLElement>(`[data-resource-anchor="${anchor}"]`)?.focus({preventScroll: true});
       }
       break;
-    case 'back': if (await persist()) navigate(sessionReturn); break;
+    case 'back': await backFromSession(); break;
+    case 'expand-scripture': scripturePanelExpanded=true; render(); break;
+    case 'collapse-scripture': scripturePanelExpanded=false; render(); break;
     case 'save': if (await persist()) {
       journalFilters.date = '';
       journalFilters.profile = '';
@@ -1561,7 +1629,9 @@ document.body.addEventListener('click', async event => {
 
 app.addEventListener('toggle', async event => {
   const detail=event.target;
-  if (!(detail instanceof HTMLDetailsElement) || !detail.open || detail.dataset.loaded==='true') return;
+  if (!(detail instanceof HTMLDetailsElement)) return;
+  if(detail.hasAttribute('data-scripture-preview')){scripturePreparation.previewOpen=detail.open;return;}
+  if (!detail.open || detail.dataset.loaded==='true') return;
   const readingKey=detail.dataset.dailyReading;
   const content=detail.querySelector<HTMLElement>('.devotional-reading-content');
   if (!readingKey || !content) return;
@@ -1580,8 +1650,8 @@ app.addEventListener('toggle', async event => {
 }, true);
 
 function changeRange(field: string, value: string) {
-  if (!current) return;
-  const range = {...current.passageRange};
+  if (!current&&view!=='scripture-practice') return;
+  const range = {...(current ? current.passageRange : scripturePreparation.range)};
   const [side, key] = field.split('-') as ['start'|'end', 'book'|'chapter'|'verse'];
   if (!value) delete range[side];
   else {
@@ -1593,16 +1663,24 @@ function changeRange(field: string, value: string) {
     const otherSide = side === 'start' ? 'end' : 'start';
     if (!range[otherSide]) range[otherSide] = {...point};
   }
-  current.passageRange = range.start || range.end ? range : undefined;
-  current.scripture = formatReference(range);
-  current.passageText = passageText(range);
-  current.scriptureOriginChoice='custom';
-  sessionDirty = true;
+  const nextRange=range.start||range.end?range:undefined;
+  if(current){
+    current.passageRange=nextRange;
+    current.scripture=formatReference(range);
+    current.passageText=passageText(range);
+    current.scriptureOriginChoice='custom';
+    sessionDirty=true;
+  }else{
+    scripturePreparation.range=nextRange;
+    const methods=nextRange&&rangeIsValid(nextRange)?methodsForScriptureRange(nextRange):[];
+    if(!methods.some(item=>methodOptionKey(item)===scripturePreparation.methodKey))scripturePreparation.methodKey=preferredMethodKey(methods);
+  }
 }
 
 app.addEventListener('change', async event => {
   const target = event.target as HTMLInputElement | HTMLSelectElement;
   if(target.matches('[data-daily-method]')){const button=app.querySelector<HTMLButtonElement>('.daily-method-start');if(button)button.disabled=!target.value;return;}
+  if(target.matches('[data-scripture-method]')){scripturePreparation.methodKey=target.value;render();return;}
   if (target instanceof HTMLInputElement && target.name==='scripture-origin' && current && chosenProfile) {
     if (target.value==='custom') {
       if (current.customScriptureSnapshot!==undefined) {
@@ -1660,10 +1738,10 @@ app.addEventListener('change', async event => {
     return;
   }
   const {range, filter} = target.dataset;
-  if (range && current) {
+  if (range && (current||view==='scripture-practice')) {
     changeRange(range, target.value);
     render();
-    await persist();
+    if(current)await persist();
     return;
   }
   if (filter) {
@@ -1715,7 +1793,11 @@ cloud = createCloud(user => void switchAccount(user?.uid ?? null, user?.email ??
 });
 if (!cloud) void load();
 
-function dailyMethodsForEntry(entry:DailyDevotionalEntry) {
+type CompatibleMethodOption={profile:Profile;preset?:Preset};
+function methodOptionKey(option:CompatibleMethodOption) { return `${option.profile.id}|${option.preset?.id??''}`; }
+function compatibleMethodsForReferences(scriptureRefs:string[]):CompatibleMethodOption[] {
+  if(!scriptureRefs.length)return [];
+  const entry={scriptureRefs};
   return profiles.flatMap(profile=>{
     const variants:(Preset|undefined)[]=profile.presets?.length?profile.presets:[undefined];
     return variants.filter(preset=>{
@@ -1727,6 +1809,26 @@ function dailyMethodsForEntry(entry:DailyDevotionalEntry) {
     }).map(preset=>({profile,preset}));
   });
 }
+function dailyMethodsForEntry(entry:DailyDevotionalEntry) { return compatibleMethodsForReferences(entry.scriptureRefs); }
+function methodsForScriptureRange(range:PassageRange) {
+  return rangeIsValid(range)?compatibleMethodsForReferences([formatReference(range)]):[];
+}
+function preferredMethodKey(options:CompatibleMethodOption[]) {
+  const choice=commonMethodChoice();
+  return choice&&options.some(option=>option.profile.id===choice.profile.id&&(option.preset?.id??'')===(choice.preset?.id??''))
+    ?`${choice.profile.id}|${choice.preset?.id??''}`:'';
+}
+function methodOptionsMarkup(options:CompatibleMethodOption[],selectedKey:string,placeholder='选择灵修方法') {
+  const renderOption=(option:CompatibleMethodOption)=>`<option value="${esc(methodOptionKey(option))}" ${methodOptionKey(option)===selectedKey?'selected':''}>${esc(option.profile.title)}${option.preset?` · ${esc(option.preset.title)}`:''} · ${esc(scriptureHint(option.profile))}</option>`;
+  const groups=methodCategories.map(section=>{
+    const ids:readonly string[]=section.ids;
+    const items=options.filter(option=>ids.includes(option.profile.id));
+    return items.length?`<optgroup label="${esc(section.title)}">${items.map(renderOption).join('')}</optgroup>`:'';
+  }).join('');
+  const free=options.filter(option=>option.profile.id===freeDevotionId);
+  const ungrouped=options.filter(option=>option.profile.id!==freeDevotionId&&!methodCategories.some(section=>(section.ids as readonly string[]).includes(option.profile.id)));
+  return `<option value="">${esc(placeholder)}</option>${groups}${free.length?`<optgroup label="自由灵修">${free.map(renderOption).join('')}</optgroup>`:''}${ungrouped.map(renderOption).join('')}`;
+}
 function dailySourceDetail(){
   const source=dailySources.find(item=>view==='daily-'+item.id);
   if(!source)return library();
@@ -1735,10 +1837,10 @@ function dailySourceDetail(){
   const methods=entry?dailyMethodsForEntry(entry):[];
   const reading=entry?{source,entry,day:devotionalDay,slot:slot?.id}:undefined;
   const preferred=compatibleCommonMethod(reading);
-  const options=methods.map(({profile,preset})=>'<option value="'+profile.id+'|'+(preset?.id??'')+'" '+(preferred?.profile.id===profile.id&&(preferred.preset?.id??'')===(preset?.id??'')?'selected':'')+'>'+esc(profile.title)+(preset?' · '+esc(preset.title):'')+' · '+esc(scriptureHint(profile))+'</option>').join('');
+  const options=methodOptionsMarkup(methods,preferred?`${preferred.profile.id}|${preferred.preset?.id??''}`:'');
   const practice=entry
     ?'<section class="daily-practice-entry"><h2>进一步默想与祷告</h2>'+(methods.length
-      ?(preferred?'<p class="daily-practice-hint">已选中常用方法，可按需要切换。</p>':'')+'<div class="daily-practice-controls"><label>选择灵修方法<select data-daily-method><option value="">选择灵修方法</option>'+options+'</select></label><button class="dark-button daily-method-start" data-action="start-daily" '+(preferred?'':'disabled')+'>开始操练 →</button></div>'
+      ?(preferred?'<p class="daily-practice-hint">已选中常用方法，可按需要切换。</p>':'')+'<div class="daily-practice-controls"><label>选择灵修方法<select data-daily-method>'+options+'</select></label><button class="dark-button daily-method-start" data-action="start-daily" '+(preferred?'':'disabled')+'>开始操练 →</button></div>'
       :'<p>当前经文没有与之适配的灵修方法。</p>')+'</section>'
     :'';
   const slots=source.slots?.length

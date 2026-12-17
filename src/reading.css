@@ -733,6 +733,7 @@ html { overflow-x:clip; }
 .resource-card-hitbox { z-index:2; }
 .home-section-heading { display:flex; align-items:center; justify-content:space-between; gap:.75rem; }
 .home-section-heading h2 { margin:0; color:var(--accent); font:600 22px/1.4 var(--serif); }
+.home-resume-link { flex:none; min-height:36px; padding:.2rem 0; border:0; background:transparent; color:var(--muted); font-size:.78rem; text-decoration:underline; text-underline-offset:.18em; }
 .home-section-heading .text-button { min-height:44px; font-size:13px; }
 .home-start { padding:18px 20px 10px; }
 .daily-home-shelf { margin-top:0; padding-top:10px; border-top:0; }
@@ -846,4 +847,32 @@ html { overflow-x:clip; }
   .home-start { padding-bottom:4px; }
   .home-entry-list .routine-entry:last-child { padding-bottom:.3rem; }
   .calendar-footer { padding-top:.5rem; }
+}
+
+.scripture-preparation-page { max-width:900px; margin:0 auto; display:grid; gap:1.5rem; }
+.scripture-preparation-passage,.scripture-preparation-method { min-width:0; }
+.scripture-preparation-method { padding-top:1rem; border-top:1px solid var(--line); }
+.scripture-preparation-method>label { display:grid; gap:.4rem; color:var(--muted); font-size:.85rem; }
+.scripture-preparation-method select { width:100%; min-height:48px; padding:.6rem .7rem; border:1px solid var(--line); border-radius:2px; background:var(--surface); color:var(--ink); font:inherit; }
+.scripture-preparation-method select:disabled { opacity:.65; }
+.scripture-preparation-preview { margin-top:1rem; }
+.scripture-preparation-preview summary { min-height:42px; padding:.5rem 0; cursor:pointer; color:var(--accent); font-weight:600; }
+.scripture-preparation-preview .passage-preview { margin-top:.25rem; }
+.scripture-preparation-description { margin:.75rem 0 1rem; color:var(--ink); font-size:1rem; line-height:1.7; }
+.scripture-preparation-description small { display:block; margin-top:.25rem; color:var(--muted); font-size:.85rem; }
+.scripture-preparation-hint { margin:.75rem 0 0; color:var(--muted); font-size:.9rem; line-height:1.6; }
+.scripture-preparation-start { margin-top:1rem; }
+.scripture-preparation-start:disabled { opacity:.5; cursor:not-allowed; }
+.scripture-step-compact .passage-preview { margin:.5rem 0 .25rem; }
+.scripture-change-link { margin-top:.4rem; font-size:.86rem; }
+.today-draft-list { max-width:900px; margin:0 auto; }
+.today-draft-list .journal-item { grid-template-columns:4rem minmax(0,1fr); }
+@media(max-width:600px) {
+  .home-section-heading { gap:.35rem; }
+  .home-section-heading h2 { font-size:21px; }
+  .home-resume-link { font-size:.73rem; }
+  .scripture-preparation-page { gap:1rem; }
+  .scripture-preparation-start { width:100%; }
+  .today-draft-list .journal-item { grid-template-columns:minmax(0,1fr) 44px; }
+  .today-draft-list .journal-date { grid-column:1/-1; }
 }
