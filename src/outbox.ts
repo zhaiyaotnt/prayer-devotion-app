@@ -1,6 +1,6 @@
 // Only account databases have this store. Append/replace the pending operation in
 // the SAME transaction as the user's edit, so a reload cannot split the two.
-export type Change = {collection: 'sessions'|'settings'; id: string; data: Record<string, unknown>|null};
+export type Change = {collection: 'sessions'|'settings'|'memoryItems'|'memoryReviews'; id: string; data: Record<string, unknown>|null};
 export type Pending = Change & {key: string; revision: string};
 export const keyFor = (collection: string, id: string) => `${collection}/${id}`;
 export function editTransaction(db: IDBDatabase, ...stores: string[]) {

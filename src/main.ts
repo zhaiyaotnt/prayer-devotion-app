@@ -12,6 +12,7 @@ import { dailyEntryForDate, dailyEntryReferenceLabel, dailyEntryReferencesAllowe
 import { mergePersonalDevotionalSettings, normalizePersonalDevotionalSettings, shouldAutoFillDefaultReading, type PersonalDevotionalSettings } from './personal-devotional-settings';
 let prayers: Prayer[] = [];
 import { methodTags, profiles, type Profile, type Preset, type Step, type FullExample } from './profiles';
+import { activeMemoryCount, addCalendarDays, applyMemoryTimeouts, contiguousIndexGroups, daysBetween, dueMemories, gradeMemory, memoryContentKey, reactivateMemory, startMemory, archiveMemory, type MemoryItem, type MemoryRange, type MemoryReview, type MemorySource, type Grade } from './memory';
 
 type BibleBook = {name:string; chapters:string[][]};
 type PassagePoint = {book:number; chapter:number; verse:number};
@@ -19,12 +20,27 @@ type PassageRange = {start?:PassagePoint; end?:PassagePoint};
 type Session = { id: string; passageRange?:PassageRange; showAllPrompts?:boolean; createdAt: string; completedAt?:string; updatedAt: string; title: string; profileId: string; profileTitle: string; profileVersion: number; profileLayout: 'ordered'|'open'|'free'; scriptureRequirement: 'required'|'optional'; scripture: string; passageText: string; notes: Record<string,string>; status: 'draft'|'saved'; promptSnapshot: Step[]; originalId?: string; presetId?: string; presetTitle?: string; profileDescription?: string; profileUsage?: string; manualScripture?: boolean; devotionalOrigin?: DevotionalOrigin; scriptureOriginChoice?:'custom'|'none'; customRangeSnapshot?:PassageRange; customScriptureSnapshot?:string; customTextSnapshot?:string };
 let bibleBooks:BibleBook[]=[];
 let bibleLoadError='';
+let memoryItems:MemoryItem[]=[];
+let memoryReviews:MemoryReview[]=[];
+let memoryRange:PassageRange|undefined;
+let memoryMode:'read'|'hint'|'recall'='read';
+let memoryPracticeKind:'scheduled'|'practice'|'monthly'='scheduled';
+let memoryQueue:string[]=[];
+let memoryQueueIndex=0;
+let memoryArchiveFilter:'all'|'mastered'|'paused'='all';
+let memoryPendingExpanded=true;
+let memoryFilterText='';
+let memorySelectedId='';
+let memoryHistoryExpanded=false;
+let memoryMonthlySelection:{month:string;ids:string[]}|null=null;
+let memorySelection:{range:MemoryRange;source:MemorySource}|null=null;
+let memorySelectedVerses=new Set<number>();
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const mobileNavRoot = document.createElement('nav');
 mobileNavRoot.className = 'mobile-nav';
 mobileNavRoot.setAttribute('aria-label', '主要导航');
 document.body.append(mobileNavRoot);
-let view = 'home', chosenProfile: Profile|null = null, current: Session|null = null, journal: Session[] = [], storageError = '', pendingImport: {sessions: Session[]; favorites: string[]; prayers:Prayer[]; dailyHomeShelf?:string[]; personalDevotionalSettings?:PersonalDevotionalSettings}|null = null, focused = false;
+let view = 'home', chosenProfile: Profile|null = null, current: Session|null = null, journal: Session[] = [], storageError = '', pendingImport: {sessions: Session[]; favorites: string[]; prayers:Prayer[]; dailyHomeShelf?:string[]; personalDevotionalSettings?:PersonalDevotionalSettings;memoryItems?:MemoryItem[];memoryReviews?:MemoryReview[];memoryMonthlySelection?:{month:string;ids:string[]}}|null = null, focused = false;
 let scripturePreparation:{range?:PassageRange;methodKey:string;previewOpen:boolean}={methodKey:'',previewOpen:true};
 let scripturePanelExpanded = false;
 let backupOpen = false;
@@ -95,11 +111,12 @@ const uid = () => crypto.randomUUID();
 function openDatabase(name: string) {
   const account = name.startsWith('jing-shi-user-');
   return new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open(name, account ? 2 : 1);
+    const req = indexedDB.open(name, account ? 3 : 2);
     req.onupgradeneeded = () => {
       const db = req.result;
       for (const store of ['sessions', 'settings']) if (!db.objectStoreNames.contains(store)) db.createObjectStore(store, {keyPath:'id'});
-      if (account) db.createObjectStore('outbox', {keyPath:'key'});
+      if (account && !db.objectStoreNames.contains('outbox')) db.createObjectStore('outbox', {keyPath:'key'});
+      for (const store of ['memoryItems','memoryReviews']) if (!db.objectStoreNames.contains(store)) db.createObjectStore(store, {keyPath:'id'});
     };
     req.onsuccess = () => { req.result.onversionchange = () => req.result.close(); resolve(req.result); };
     req.onerror = () => reject(req.error);
@@ -107,6 +124,16 @@ function openDatabase(name: string) {
 }
 let dbPromise = openDatabase('jing-shi-local');
 async function allSessions():Promise<Session[]>{const db=await dbPromise; return new Promise((res,rej)=>{const q=db.transaction('sessions').objectStore('sessions').getAll();q.onsuccess=()=>res(q.result as Session[]);q.onerror=()=>rej(q.error);});}
+async function writeMemoryItems(items:MemoryItem[],review?:MemoryReview){
+  const generation=accountSwitch,db=await dbPromise,tx=editTransaction(db,'memoryItems',...(review?['memoryReviews']:[]));
+  const store=tx.objectStore('memoryItems');
+  for(const item of items){store.put(item);enqueue(tx,{collection:'memoryItems',id:item.id,data:item as unknown as Record<string,unknown>});}
+  if(review){tx.objectStore('memoryReviews').put(review);enqueue(tx,{collection:'memoryReviews',id:review.id,data:review as unknown as Record<string,unknown>});}
+  await transactionComplete(tx);
+  if(generation===accountSwitch)syncSoon();
+}
+async function saveMemoryItem(item:MemoryItem,review?:MemoryReview){await writeMemoryItems([item],review);memoryItems=memoryItems.filter(existing=>existing.id!==item.id).concat(item);if(review&&!memoryReviews.some(existing=>existing.id===review.id))memoryReviews.push(review);}
+async function saveMemoryMonthlySelection(selection:{month:string;ids:string[]}){const db=await dbPromise,tx=editTransaction(db,'settings');tx.objectStore('settings').put({id:'memoryMonthlySelection',...selection});enqueue(tx,{collection:'settings',id:'memoryMonthlySelection',data:selection});await transactionComplete(tx);memoryMonthlySelection=selection;syncSoon();}
 async function saveSession(s:Session) {
   try {
     const db = await dbPromise;
@@ -125,6 +152,12 @@ async function load(){
     dailyHomeShelf = validDailyShelfKeys((await readSetting<{keys:unknown}>('dailyHomeShelf'))?.keys);
     personalDevotionalSettings = normalizePersonalDevotionalSettings(await readSetting<unknown>('personalDevotionalSettings'));
     prayers = (await readSetting<{items:Prayer[]}>('prayers'))?.items ?? [];
+    const memoryDb=await dbPromise;
+    memoryItems=await result(memoryDb.transaction('memoryItems').objectStore('memoryItems').getAll()) as MemoryItem[];
+    memoryReviews=await result(memoryDb.transaction('memoryReviews').objectStore('memoryReviews').getAll()) as MemoryReview[];
+    memoryMonthlySelection=await readSetting<{month:string;ids:string[]}>('memoryMonthlySelection')??null;
+    const timed=applyMemoryTimeouts(memoryItems,localDate(stamp()),stamp());
+    if(timed.some((item,index)=>item!==memoryItems[index])){memoryItems=timed;await writeMemoryItems(timed);}
     lastChapter = (await readSetting<{number: number}>('lastChapter'))?.number;
     const appearance = await readSetting<{theme?: string; largeText?: boolean}>('appearance');
     if (appearance?.theme === 'dark' || appearance?.theme === 'light') theme = appearance.theme;
@@ -140,13 +173,13 @@ async function load(){
     applyAppearance();
   } catch { storageError='无法读取本地存储。请检查浏览器存储权限。'; }try{const response=await fetch('./bible/cuvs.json');if(!response.ok)throw new Error('本地文件读取失败');const data=await response.json();bibleBooks=data.books as BibleBook[];}catch{bibleLoadError='请重新加载应用，或检查本地和合本数据文件。';}try{await loadDailyLightIndex();}catch{}render();}
 const stamp=()=>new Date().toISOString();
-const iconPaths: Record<string,string> = {home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',library:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',practices:'<path d="M12 2v20M2 12h20M5 5l14 14M19 5 5 19"/>',journal:'<path d="M8 3H5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2h-3"/><path d="M8 3h8v4H8zM8 12h8M8 16h8"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'};
+const iconPaths: Record<string,string> = {home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',library:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',practices:'<path d="M12 2v20M2 12h20M5 5l14 14M19 5 5 19"/>',memory:'<path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/>',list:'<path d="M9 6h12M9 12h12M9 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',archive:'<rect x="3" y="5" width="18" height="5" rx="1"/><path d="M5 10v10h14V10M10 14h4"/>',history:'<path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',journal:'<path d="M8 3H5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2h-3"/><path d="M8 3h8v4H8zM8 12h8M8 16h8"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'};
 iconPaths.account = '<circle cx="12" cy="8" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>';
 function icon(name:string){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[name]}</svg>`;}
-const sections = [['home','今日'],['library','资源'],['practices','方法'],['journal','笔记']];
-function navButtons(){const active=view==='prayer-management'?(prayerReturn==='journal'?'journal':'home'):['today-prayer','scripture-practice','today-drafts'].includes(view)?'home':view.startsWith('chapter-')||view.startsWith('book-')?'library':view.startsWith('method-')?'practices':['session','ended'].includes(view)?'journal':view;return sections.map(([id,label])=>`<button class="nav-item ${id===active?'on':''}" data-view="${id}"><span class="nav-glyph">${icon(id)}</span>${label}</button>`).join('');}
+const sections = [['home','今日'],['library','资源'],['practices','方法'],['memory','背诵'],['journal','笔记']];
+function navButtons(){const active=view==='prayer-management'?(prayerReturn==='journal'?'journal':'home'):['today-prayer','scripture-practice','today-drafts'].includes(view)?'home':view.startsWith('chapter-')||view.startsWith('book-')?'library':view.startsWith('method-')?'practices':view.startsWith('memory-')?'memory':['session','ended'].includes(view)?'journal':view;return sections.map(([id,label])=>`<button class="nav-item ${id===active?'on':''}" data-view="${id}"><span class="nav-glyph">${icon(id)}</span>${label}</button>`).join('');}
 function nav(){return `<aside class="rail"><button class="brand" data-view="home"><img class="brand-mark" src="./images/day-night-192.png" width="36" height="36" alt=""><span>昼夜思想<small>我的灵修指引</small></span></button><nav>${navButtons()}</nav><div class="rail-bottom"><div class="privacy"><span class="lock">⌑</span><div><b>${accountId ? '已登录 · 云端同步' : '访客 · 仅此设备'}</b><small>${accountId ? '笔记保存在本机与云端' : '记录不会上传或同步'}</small></div></div></div></aside>`;}
-function header(kicker:string,title:string,sub='',action=''){return `<div class="page-head"><div><div class="eyebrow">${kicker}</div><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div>${action ? `<button class="round-action" aria-label="备份与恢复" data-action="backup">${action}</button>` : ''}</div>`}
+function header(kicker:string,title:string,sub='',action='',actionName='backup'){return `<div class="page-head"><div><div class="eyebrow">${kicker}</div><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div>${action ? `<button class="round-action" aria-label="${actionName==='memory-add'?'添加经文':'备份与恢复'}" data-action="${actionName}">${action}</button>` : ''}</div>`}
 function sessionPreview(s:Session){return Object.values(s.notes).find(note=>note.trim())?.trim().slice(0,78) || '';}
 function calendar(){
   const first = new Date(calendarYear,calendarMonth,1), days = new Date(calendarYear,calendarMonth+1,0).getDate();
@@ -221,6 +254,9 @@ function home() {
     : '';
   const {completed, total} = todayPrayerStatus(prayers, day);
   const prayerDetail = total ? (completed < total ? `${total-completed} 项待祷告` : '今日事项已祷告') : '';
+  const dueMemoryCount=dueMemories(memoryItems,day).length;
+  const memoryActiveCount=memoryItems.filter(item=>item.state==='learning'||item.state==='reviewing').length;
+  const memoryEntry=`<button class="routine-entry home-memory-entry" data-view="memory"><span class="routine-icon">${icon('memory')}</span><span class="routine-entry-copy"><b>经文背诵</b><small>${dueMemoryCount?`今日有 ${dueMemoryCount} 段待复习`:memoryActiveCount?`${memoryActiveCount} 段背诵进行中`:'建立经文背诵清单'}</small></span><span class="routine-arrow" aria-hidden="true">›</span></button>`;
   const prayer = entry('data-view="today-prayer"', '祷告清单', prayerDetail);
   const scriptureEntry=entry('data-view="scripture-practice"','从经文开始','先选经文，再选方法');
   const methodEntry=entry('data-view="practices"','从方法开始','先选方法，再按需选经文');
@@ -235,7 +271,7 @@ function home() {
       <section class="home-start">
         <div class="home-section-heading"><h2>今日灵修</h2>${resumeLink}</div>
         ${defaultDailyResourceMarkup(day)}
-        <div class="routine-list home-entry-list">${scriptureEntry}${methodEntry}${prayer}</div>
+        <div class="routine-list home-entry-list">${scriptureEntry}${methodEntry}${prayer}${memoryEntry}</div>
       </section>
     </div>
     ${calendar()}
@@ -245,6 +281,67 @@ function todayDraftsPage() {
   const drafts=todayDraftSessions(journal,localDate(stamp()));
   return `<div class="method-detail-top"><button class="back-link" data-view="home">← 今日</button></div>${header('今日灵修','继续未完成','今天尚未完成的操练可以从这里恢复。')}${drafts.length?`<div class="today-draft-list">${drafts.map(session=>`<article class="journal-item"><div class="journal-date"><time datetime="${esc(session.updatedAt??session.createdAt)}">${new Date(session.updatedAt??session.createdAt).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}</time></div><button class="journal-content" data-open="${esc(session.id)}"><b>${esc(session.profileTitle)}${session.presetTitle?` · ${esc(session.presetTitle)}`:''}</b><span>${esc(session.scripture||'未选经文')} · 未完成</span></button></article>`).join('')}</div>`:'<p class="empty-journal">今天没有未完成的操练。</p>'}`;
 }
+function memoryPage(){
+  const today=localDate(stamp());
+  const active=memoryItems.filter(item=>item.state==='learning'||item.state==='reviewing');
+  const pending=memoryItems.filter(item=>item.state==='pending').sort((a,b)=>a.createdAt.localeCompare(b.createdAt));
+  const archived=memoryItems.filter(item=>item.state==='archived');
+  const mastered=archived.filter(item=>item.archiveReason?.startsWith('mastered'));
+  const monthlyDone=memoryReviews.filter(review=>review.kind==='monthly'&&review.localDate.startsWith(today.slice(0,7))).length;
+  const completedToday=memoryReviews.filter(review=>review.kind==='scheduled'&&review.localDate===today).length;
+  const due=dueMemories(memoryItems,today);
+  const reviewLabel=(date:string|undefined)=>{if(!date)return '';const offset=daysBetween(today,date);return offset<0?`逾期 ${Math.abs(offset)} 天`:offset===0?'今日复习':offset===1?'明日复习':`${offset} 天后复习`;};
+  const row=(item:MemoryItem,kind:string)=>`<article class="memory-row"><button class="memory-row-main" data-memory-open="${item.id}"><b>${esc(item.reference)}</b><small>${kind?`<span class="memory-status-chip ${item.state==='reviewing'?'reviewing':item.state==='learning'?'learning':''}">${kind}</span>`:''}${item.nextReviewDate?`<span>${reviewLabel(item.nextReviewDate)}</span>`:''}</small></button><button class="memory-icon-action" data-memory-practice="${item.id}" aria-label="${item.state==='archived'?'重温':'练习'}${esc(item.reference)}">${item.state==='archived'?'重温':'练习'}</button><details class="memory-row-menu"><summary class="memory-icon-action memory-more" aria-label="更多管理操作 ${esc(item.reference)}">⋯</summary><div class="memory-overflow-menu"><button data-memory-open="${item.id}">查看详情</button>${item.state==='learning'||item.state==='reviewing'?`<button data-memory-archive-item="${item.id}">归档</button><button data-memory-master="${item.id}">标记为已掌握</button>`:''}${item.state==='archived'?`<button data-memory-reactivate="${item.id}">重新加入背诵</button>`:''}<button data-memory-delete="${item.id}">删除</button></div></details></article>`;
+  const pendingNav=pending.length?`<button class="memory-nav-row memory-pending-heading" data-memory-pending-toggle aria-expanded="${memoryPendingExpanded}"><span class="memory-nav-icon">${icon('list')}</span><b>待背诵</b><span class="memory-nav-count">${pending.length} 段</span><span class="memory-chevron memory-inline-chevron">${memoryPendingExpanded?'⌄':'›'}</span></button>`:`<div class="memory-nav-row memory-nav-static"><span class="memory-nav-icon">${icon('list')}</span><b>待背诵</b><span class="memory-nav-count">0 段</span></div>`;
+  const completedLabel=completedToday?`今日背诵已完成 · ${completedToday} 段`:'';
+  return `<div class="memory-home">${header('个人操练','经文背诵','','＋','memory-add')}
+    ${!due.length&&completedToday?`<section class="memory-summary is-complete memory-summary-done"><h2>${completedLabel}</h2></section>`:`<section class="memory-summary"><div class="memory-summary-copy"><h2>今日任务</h2><p class="memory-summary-compact">${due.length?`${due.length} 段待复习${completedToday?` · 已完成 ${completedToday} 段`:''}`:'今日暂无待复习'}</p></div>${due.length?`<button class="dark-button" data-memory-start-queue>${completedToday?'继续复习':'开始今日复习'}</button>`:!completedToday&&pending.length&&active.length<5?`<button class="dark-button" data-memory-start-pending="${pending[0].id}">开始新经文</button>`:''}</section>`}
+    <section class="memory-active"><div class="memory-section-heading"><h2>进行中</h2><span>${active.length} / 5 段</span></div>${active.length?`<div class="memory-list">${active.map(item=>row(item,item.state==='learning'?'背诵中':'巩固中')).join('')}</div>`:'<p class="memory-empty-compact">暂无进行中的经文</p>'}</section>
+    <section class="memory-pending-section"><div class="memory-list memory-pending-list">${pendingNav}${memoryPendingExpanded&&pending.length?pending.map(item=>`<article class="memory-row memory-pending-row"><button class="memory-row-main" data-memory-open="${item.id}"><b>${esc(item.reference)}</b></button><button class="memory-icon-action" data-memory-start="${item.id}">开始</button></article>`).join(''):''}</div></section>
+    <section class="memory-tertiary"><button class="memory-nav-row" data-view="memory-archive"><span class="memory-nav-icon">${icon('archive')}</span><b>归档经文</b><span class="memory-nav-count">${archived.length} 段</span><span class="memory-chevron">›</span></button><button class="memory-nav-row" data-view="memory-monthly"><span class="memory-nav-icon">${icon('history')}</span><b>每月重温</b><span class="memory-nav-count">${mastered.length?`${mastered.length} 段${monthlyDone?` · 本月已重温 ${monthlyDone}`:''}`:'暂无经文'}</span><span class="memory-chevron">›</span></button></section>
+  </div>`;
+}
+function memoryArchivePage(){
+  const archived=memoryItems.filter(item=>item.state==='archived');
+  const filtered=archived.filter(item=>memoryArchiveFilter==='all'||(memoryArchiveFilter==='mastered'?item.archiveReason?.startsWith('mastered'):!item.archiveReason?.startsWith('mastered'))).filter(item=>!memoryFilterText||`${item.reference} ${passageText(item.range)}`.includes(memoryFilterText));
+  const row=(item:MemoryItem)=>`<article class="memory-row"><button class="memory-row-main" data-memory-open="${item.id}"><b>${esc(item.reference)}</b><small><span class="memory-status-chip ${item.archiveReason?.startsWith('mastered')?'mastered':''}">${item.archiveReason?.startsWith('mastered')?'已掌握':'已归档'}</span></small></button><button class="memory-icon-action" data-memory-practice="${item.id}">重温</button><details class="memory-row-menu"><summary class="memory-icon-action memory-more" aria-label="更多管理操作 ${esc(item.reference)}">⋯</summary><div class="memory-overflow-menu"><button data-memory-open="${item.id}">查看详情</button><button data-memory-reactivate="${item.id}">重新加入背诵</button><button data-memory-delete="${item.id}">删除</button></div></details></article>`;
+  return `<div class="memory-home"><div class="memory-detail-top"><button class="back-link" data-view="memory">‹ 经文背诵</button></div>${header('经文背诵','归档经文')}<div class="memory-archive-filters" role="group" aria-label="归档筛选"><button data-memory-archive-filter="all" aria-pressed="${memoryArchiveFilter==='all'}">全部</button><button data-memory-archive-filter="mastered" aria-pressed="${memoryArchiveFilter==='mastered'}">已掌握</button><button data-memory-archive-filter="paused" aria-pressed="${memoryArchiveFilter==='paused'}">暂时搁置</button></div><label class="memory-filter-label">搜索经文<input class="text-input" data-memory-filter value="${esc(memoryFilterText)}" placeholder="书卷、章节或正文"></label><div class="memory-list">${filtered.map(row).join('')||'<p class="memory-empty-compact">暂无符合条件的经文</p>'}</div></div>`;
+}
+function memoryMonthlyPage(){
+  const month=localDate(stamp()).slice(0,7);
+  const mastered=memoryItems.filter(item=>item.state==='archived'&&item.archiveReason?.startsWith('mastered')).sort((a,b)=>{const ad=memoryReviews.filter(r=>r.itemId===a.id&&r.kind==='monthly').at(-1)?.reviewedAt??a.createdAt;const bd=memoryReviews.filter(r=>r.itemId===b.id&&r.kind==='monthly').at(-1)?.reviewedAt??b.createdAt;return ad.localeCompare(bd);});
+  const ids=memoryMonthlySelection?.month===month?memoryMonthlySelection.ids.filter(id=>mastered.some(item=>item.id===id)):mastered.slice(0,3).map(item=>item.id);
+  const selected=ids.map(id=>mastered.find(item=>item.id===id)).filter((item):item is MemoryItem=>Boolean(item));
+  return `<div class="memory-home"><div class="memory-detail-top"><button class="back-link" data-view="memory">‹ 经文背诵</button></div>${header('经文背诵','每月重温',`${month} · ${selected.length} 段经文`)}${selected.length?`<div class="memory-list">${selected.map(item=>`<article class="memory-row"><button class="memory-row-main" data-memory-open="${item.id}"><b>${esc(item.reference)}</b></button><button class="memory-icon-action" data-memory-practice="${item.id}">预览</button></article>`).join('')}</div><button class="dark-button memory-monthly-start" data-memory-monthly-start>开始本月重温</button>`:'<p class="memory-empty-compact">暂无已掌握的经文可供重温</p>'}</div>`;
+}
+function memoryAddPage(){const range=memoryRange,valid=rangeIsValid(range),reference=valid?formatReference(range):'';return `<div class="method-detail-top"><button class="back-link" data-view="memory">← 经文背诵</button></div>${header('经文背诵','添加经文','选择本地和合本的经节范围。')}<section class="scripture-preparation-page"><div class="passage-range-picker">${rangePointFields('start','起始',range?.start)}${rangePointFields('end','结束',range?.end)}</div>${valid?`<figure class="passage-preview"><figcaption><b>${esc(reference)}</b><span>和合本（简体）</span></figcaption><blockquote class="scripture-quote">${quoteMarkup(range,passageText(range))}</blockquote></figure>`:''}<button class="dark-button" data-action="memory-confirm-add" ${valid?'':'disabled'}>加入待背诵清单</button></section>`;}
+function memoryDetailPage(){
+  const item=memoryItems.find(value=>value.id===memorySelectedId);
+  if(!item)return memoryPage();
+  const today=localDate(stamp());
+  const status=item.state==='pending'?'待背诵':item.state==='learning'?'背诵中':item.state==='reviewing'?'巩固中':item.archiveReason?.startsWith('mastered')?'已掌握':'已归档';
+  const relativeDate=(date:string)=>{const offset=daysBetween(today,date);return offset<0?`逾期 ${Math.abs(offset)} 天`:offset===0?'今日复习':offset===1?'明日复习':`${offset} 天后复习`;};
+  const history=memoryReviews.filter(review=>review.itemId===item.id).sort((a,b)=>b.reviewedAt.localeCompare(a.reviewedAt));
+  const visibleHistory=memoryHistoryExpanded?history:history.slice(0,3);
+  const sources=item.sources.map(source=>{
+    if(source.kind==='manual')return '<div class="memory-source-row"><span class="memory-source-icon">✎</span><span>手动添加</span></div>';
+    if(source.kind==='daily'){
+      const available=dailySources.some(value=>value.id===source.resourceId);
+      return available?`<button class="memory-source-row" data-memory-source-daily="${encodeURIComponent(source.resourceId??'')}:${source.date??''}"><span class="memory-source-icon">${icon('library')}</span><span>每日灵修 · ${esc(source.date??'')}</span><span class="memory-chevron">›</span></button>`:`<div class="memory-source-row"><span class="memory-source-icon">${icon('library')}</span><span>每日灵修 · ${esc(source.date??'')} · 来源不可用</span></div>`;
+    }
+    const session=journal.find(value=>value.id===source.sessionId);
+    if(session)return `<button class="memory-source-row" data-memory-source-session="${esc(source.sessionId??'')}"><span class="memory-source-icon">${icon('journal')}</span><span>灵修笔记 · ${new Date(session.createdAt).toLocaleDateString('zh-CN')}</span><span class="memory-chevron">›</span></button>`;
+    return `<div class="memory-source-row"><span class="memory-source-icon">${icon('journal')}</span><span>灵修笔记 · 来源不可用</span></div>`;
+  }).join('');
+  const historyText=(review:MemoryReview)=>review.kind==='scheduled'?review.grade==='good'?'熟练背出':review.grade==='hard'?'不太熟练':'没记住':review.kind==='monthly'?'每月重温':'自由练习';
+  const overflow=`<details class="memory-detail-menu"><summary class="memory-detail-menu-trigger" aria-label="更多经文操作">⋯</summary><div class="memory-overflow-menu">${item.state==='learning'||item.state==='reviewing'?`<button data-memory-restart="${item.id}">重新开始</button><button data-memory-archive-item="${item.id}">归档</button>`:''}${item.state!=='archived'?`<button data-memory-master="${item.id}">标记为已掌握</button>`:''}${item.state==='archived'?`<button data-memory-reactivate="${item.id}">${activeMemoryCount(memoryItems)>=5?'加入待背诵':'重新加入背诵'}</button>`:''}<button data-memory-delete="${item.id}">删除</button></div></details>`;
+  const primaryAction=item.state==='pending'?`<button class="dark-button memory-primary-action" data-memory-start="${item.id}">开始背诵</button>`:`<button class="dark-button memory-primary-action" data-memory-practice="${item.id}">${item.state==='archived'?'自由重温':'现在练习'}</button>`;
+  return `<div class="memory-detail-page"><div class="memory-detail-top"><button class="back-link" data-view="memory">‹ 经文背诵</button>${overflow}</div><header class="memory-detail-heading"><div class="eyebrow">个人操练</div><h1>${esc(item.reference)}</h1><div class="memory-detail-meta"><span class="memory-status-chip ${item.state==='reviewing'?'reviewing':item.state==='learning'?'learning':''}">${status}</span>${item.nextReviewDate?`<span>${relativeDate(item.nextReviewDate)}</span>`:''}<span class="memory-translation">和合本</span></div></header><figure class="passage-preview memory-detail-passage"><figcaption>和合本（简体）</figcaption><blockquote class="scripture-quote">${quoteMarkup(item.range,passageText(item.range))}</blockquote></figure>${primaryAction}<section class="memory-detail-sources" aria-label="经文来源">${sources||'<div class="memory-source-row"><span class="memory-source-icon">✎</span><span>手动添加</span></div>'}</section><section class="memory-history"><div class="memory-history-heading"><h2>复习记录</h2><span>${history.length} 次</span></div>${visibleHistory.length?`<ol>${visibleHistory.map(review=>`<li><time datetime="${esc(review.reviewedAt)}">${review.localDate===today?'今天':review.localDate===addCalendarDays(today,-1)?'昨天':new Date(`${review.localDate}T12:00:00`).toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'})}</time><span class="memory-history-result">${historyText(review)}</span></li>`).join('')}</ol>`:'<p>尚无记录。</p>'}${history.length>3?`<button class="text-button memory-history-toggle" data-memory-history-toggle>${memoryHistoryExpanded?'收起':'查看全部'}</button>`:''}</section></div>`;
+}
+function memoryPracticePage(){const item=memoryItems.find(entry=>entry.id===memoryQueue[memoryQueueIndex]);if(!item)return `<div>${header('经文背诵','练习结束','本次练习已保存。')}<button class="dark-button" data-view="memory">返回经文背诵</button></div>`;const text=passageText(item.range),verses=versesInRange(item.range),answer=memoryMode==='read'?quoteMarkup(item.range,text):memoryMode==='hint'?verses.map(v=>`<span class="verse-line"><sup>${v.verse}</sup>${esc(v.text).replace(/[\u4e00-\u9fff]{1,3}/g,part=>part[0]+'＿'.repeat(Math.max(0,part.length-1)))}</span>`).join(' '):'';const scheduled=dueMemories(memoryItems,localDate(stamp())).some(value=>value.id===item.id);return `<div class="memory-practice-head"><button class="back-link" data-action="memory-exit">← 返回</button><span>${memoryQueueIndex+1} / ${memoryQueue.length}</span></div>${header(scheduled?'今日复习':'自由重温',item.reference)}<div class="memory-practice"><div class="memory-modes"><button data-memory-mode="read" aria-pressed="${memoryMode==='read'}">阅读</button><button data-memory-mode="hint" aria-pressed="${memoryMode==='hint'}">提示</button><button data-memory-mode="recall" aria-pressed="${memoryMode==='recall'}">背诵</button></div><blockquote class="memory-passage">${answer||esc(item.reference)}${memoryMode==='recall'?'<small>试着在心里或轻声背诵这段经文。</small>':''}</blockquote>${memoryMode!=='read'?'<button class="text-button" data-memory-show>查看完整经文</button>':''}<p class="memory-muted">${scheduled?'选择记忆情况后会更新下次复习。':'自由练习不会更改正式复习安排。'}</p>${scheduled?`<div class="memory-grades"><button data-memory-grade="again">没记住</button><button data-memory-grade="hard">不太熟练</button><button class="dark-button" data-memory-grade="good">熟练背出</button></div>`:`<button class="dark-button" data-memory-next>完成重温</button>`}</div>`;}
+function memorySelectionModal(){if(!memorySelection)return '';const verses=passagePointsInRange(memorySelection.range);return `<div class="scrim"><section class="modal memory-selection-modal" role="dialog" aria-modal="true" aria-labelledby="memory-selection-title"><button class="modal-close" data-action="memory-selection-close" aria-label="关闭">×</button><h2 id="memory-selection-title">选择要加入背诵的经节</h2><p>${esc(formatReference(memorySelection.range))} · 和合本（简体）</p>${verses.length>12?'<p class="memory-muted">这段经文较长，可以按连续经节拆成多段。</p>':''}<div class="memory-select-actions"><button class="text-button" data-memory-selection-all>全选</button><button class="text-button" data-memory-selection-clear>清空</button></div><div class="memory-verse-options">${verses.map((verse,index)=>`<label><input type="checkbox" data-memory-verse="${index}" ${memorySelectedVerses.has(index)?'checked':''}><span><b>${esc(bibleBooks[verse.point.book].name)} ${verse.point.chapter}:${verse.point.verse}</b>${esc(verse.text)}</span></label>`).join('')}</div><div class="method-actions"><button class="outline-button" data-action="memory-selection-close">取消</button><button class="dark-button" data-action="memory-selection-confirm" ${memorySelectedVerses.size?'':'disabled'}>加入所选经文</button></div></section></div>`;}
+function openMemoryVerseSelection(range:MemoryRange,source:MemorySource){memorySelection={range,source};memorySelectedVerses=new Set(passagePointsInRange(range).map((_,index)=>index));render();}
+async function commitMemoryVerseSelection(){if(!memorySelection)return;const points=passagePointsInRange(memorySelection.range),selected=[...memorySelectedVerses].filter(index=>index>=0&&index<points.length),groups=contiguousIndexGroups(selected),sourceBase=memorySelection.source;for(const group of groups){const range:MemoryRange={start:points[group.start].point,end:points[group.end].point},key=memoryContentKey(range,'cuvs',bibleBooks.map(book=>book.name)),now=stamp(),source:MemorySource={...sourceBase,id:uid(),range,addedAt:now},existing=memoryItems.find(item=>item.contentKey===key);if(existing){const identity=(value:MemorySource)=>`${value.kind}|${value.sessionId??''}|${value.resourceId??''}|${value.date??''}|${value.range?memoryContentKey(value.range,'cuvs',bibleBooks.map(book=>book.name)):''}`;if(!existing.sources.some(value=>identity(value)===identity(source)))await saveMemoryItem({...existing,sources:[...existing.sources,source],updatedAt:now});}else await saveMemoryItem({id:uid(),contentKey:key,translationId:'cuvs',range,reference:formatReference(range),state:'pending',sources:[source],stage:0,createdAt:now,updatedAt:now,schedulerVersion:1});}memorySelection=null;memorySelectedVerses.clear();if(groups.length)alert(`已加入 ${groups.length} 段连续经文。`);render();}
 const resourceBooks=[{id:'keller-prayer',title:'祷告',cover:'./images/keller-prayer.jpg',author:'Timothy Keller',englishTitle:'Prayer: Experiencing Awe and Intimacy with God',description:'本书从祷告的必要与本质谈起，继而借历代教会的祷告传统和主祷文，讨论祷告如何成为与神交谈、经历神的途径；后续章节转向默想经文、寻求神的同在与日常祷告操练。',shortDescription:'认识祷告的本质，学习历代教会的默想与祷告方法。',chapters}];
 function defaultResourceActions(source:DailyDevotionalSource,inCard=false) {
   const slots=source.slots?.length?source.slots:[undefined];
@@ -471,6 +568,7 @@ function parseReference(reference:string):PassageRange|undefined{
 }
 function formatReference(range:PassageRange|undefined){if(!range?.start||!range.end)return '';const a=range.start,b=range.end;const start=`${bibleBooks[a.book]?.name||''} ${a.chapter}:${a.verse}`;if(comparePoints(a,b)===0)return start;if(a.book===b.book&&a.chapter===b.chapter)return `${start}–${b.verse}`;if(a.book===b.book)return `${start}–${b.chapter}:${b.verse}`;return `${start}–${bibleBooks[b.book]?.name||''} ${b.chapter}:${b.verse}`;}
 function versesInRange(range:PassageRange|undefined){if(!rangeIsValid(range))return [];const out:{verse:number;text:string}[]=[];for(let bi=range.start.book;bi<=range.end.book;bi++){const book=bibleBooks[bi];const firstChapter=bi===range.start.book?range.start.chapter:1;const lastChapter=bi===range.end.book?range.end.chapter:book.chapters.length;for(let ci=firstChapter;ci<=lastChapter;ci++){const verses=book.chapters[ci-1];const firstVerse=bi===range.start.book&&ci===range.start.chapter?range.start.verse:1;const lastVerse=bi===range.end.book&&ci===range.end.chapter?range.end.verse:verses.length;for(let vi=firstVerse;vi<=lastVerse;vi++)out.push({verse:vi,text:verses[vi-1]});}}return out;}
+function passagePointsInRange(range:MemoryRange){const out:{point:PassagePoint;text:string}[]=[];for(let book=range.start.book;book<=range.end.book;book++){const firstChapter=book===range.start.book?range.start.chapter:1,lastChapter=book===range.end.book?range.end.chapter:bibleBooks[book].chapters.length;for(let chapter=firstChapter;chapter<=lastChapter;chapter++){const verses=bibleBooks[book].chapters[chapter-1],first=book===range.start.book&&chapter===range.start.chapter?range.start.verse:1,last=book===range.end.book&&chapter===range.end.chapter?range.end.verse:verses.length;for(let verse=first;verse<=last;verse++)out.push({point:{book,chapter,verse},text:verses[verse-1]});}}return out;}
 function passageText(range: PassageRange|undefined) {
   return versesInRange(range).map(v => `${v.verse} ${v.text}`).join('\n');
 }
@@ -484,7 +582,7 @@ function dailyPassageMarkup(entry: DailyDevotionalEntry|undefined) {
   return entry.scriptureRefs.map(reference => {
     const range=parseReference(reference);
     if (!rangeIsValid(range)) return '';
-    return `<article class="daily-scripture-passage"><h3>${esc(reference)}</h3><blockquote class="scripture-quote">${quoteMarkup(range,passageText(range))}</blockquote></article>`;
+    return `<article class="daily-scripture-passage"><h3>${esc(reference)}</h3><blockquote class="scripture-quote">${quoteMarkup(range,passageText(range))}</blockquote><button class="text-button" data-memory-daily="${esc(reference)}">＋ 加入背诵清单</button></article>`;
   }).join('');
 }
 function selectOptions(options:{value:string;label:string}[],selected:string,placeholder:string,disabled=false){return `<option value="">${placeholder}</option>${options.map(o=>`<option value="${esc(o.value)}" ${o.value===selected?'selected':''}>${esc(o.label)}</option>`).join('')}`;}
@@ -525,6 +623,7 @@ function scriptureForm() {
   if(scriptureFirstSession&&!scripturePanelExpanded)return `<section class="scripture-step scripture-step-compact">
     <div class="section-label">本次经文</div>
     ${quote?`<figure class="passage-preview"><figcaption><b>${esc(ref)}</b><span>${translation}</span></figcaption><blockquote class="scripture-quote">${quote}</blockquote></figure>`:`<p class="translation-credit">${esc(ref||'尚未选择经文')}</p>`}
+    ${s.passageRange&&rangeIsValid(s.passageRange)?`<button class="text-button" data-action="memory-add-from-session">＋ 加入背诵清单</button>`:''}
     <button class="text-button scripture-change-link" data-action="expand-scripture" aria-expanded="false">更换经文</button>
   </section>`;
   const sourcePolicy=dailySourcePolicy(p,s.presetId);
@@ -559,6 +658,7 @@ function scriptureForm() {
         ? '<p class="passage-error">请选择有效范围，结束位置应在起始位置或之后。</p>' : ''}
       ${quote ? `<figure class="passage-preview"><figcaption><b>${esc(ref)}</b><span>${translation}</span></figcaption>
         <blockquote class="scripture-quote">${quote}</blockquote></figure>` : ''}
+      ${s.passageRange&&rangeIsValid(s.passageRange)?`<button class="text-button" data-action="memory-add-from-session">＋ 加入背诵清单</button>`:''}
     `}
   </section>`;
 }
@@ -634,6 +734,9 @@ function endedPage() {
 }
 
 function render() {
+  const timedMemories=applyMemoryTimeouts(memoryItems,localDate(stamp()),stamp());
+  const expired=timedMemories.filter((item,index)=>item!==memoryItems[index]);
+  if(expired.length){memoryItems=timedMemories;void writeMemoryItems(expired);}
   const day = localDate(stamp());
   const content = view === 'home' ? home()
     : view === 'prayer-management' ? header('祷告事项', '全部祷告事项') + managePrayers(prayers, day)
@@ -643,6 +746,12 @@ function render() {
     : view.startsWith('daily-') ? dailySourceDetail()
     : view.startsWith('book-') ? bookDetail()
     : view === 'scripture-practice' ? scripturePreparationPage()
+    : view === 'memory' ? memoryPage()
+    : view === 'memory-archive' ? memoryArchivePage()
+    : view === 'memory-monthly' ? memoryMonthlyPage()
+    : view === 'memory-add' ? memoryAddPage()
+    : view === 'memory-practice' ? memoryPracticePage()
+    : view === 'memory-detail' ? memoryDetailPage()
     : view === 'today-drafts' ? todayDraftsPage()
     : view === 'practices' ? practices()
     : view.startsWith('method-') ? methodDetail()
@@ -651,7 +760,7 @@ function render() {
     : view === 'ended' ? endedPage() : chapterPage();
   app.innerHTML = `<div class="app-shell">${nav()}
     <main class="main ${view === 'session' && focused ? 'focus-mode' : ''}">${content}</main>
-    ${backupOpen ? backupModal() : ''}${openExample ? exampleModal() : ''}
+    ${backupOpen ? backupModal() : ''}${openExample ? exampleModal() : ''}${memorySelection ? memorySelectionModal() : ''}
   </div>`;
   mobileNavRoot.innerHTML = navButtons();
   void syncWakeLock();
@@ -879,7 +988,11 @@ async function replaceAccountSetting(id: string, value: Record<string, unknown>,
   if (id === 'favorites') favorites = new Set((value.ids ?? []) as string[]);
   if (id === 'dailyHomeShelf') dailyHomeShelf=validDailyShelfKeys(value.keys);
   if (id === 'personalDevotionalSettings') personalDevotionalSettings=normalizePersonalDevotionalSettings(value);
+  if (id === 'memoryMonthlySelection'&&typeof value.month==='string'&&Array.isArray(value.ids))memoryMonthlySelection={month:value.month,ids:value.ids.filter((item):item is string=>typeof item==='string')};
   renderAfterSync(view, render);
+}
+async function replaceAccountMemories(collectionName:'memoryItems'|'memoryReviews',items:Array<MemoryItem|MemoryReview>,uid:string){
+  if(accountId!==uid)return;const db=await dbPromise;if(accountId!==uid)return;const tx=editTransaction(db,collectionName);const store=tx.objectStore(collectionName),pending=await result(tx.objectStore('outbox').getAllKeys()),local=await result(store.getAllKeys()),protectedKeys=new Set(pending),remote=new Set(items.map(item=>item.id));for(const id of local)if(!remote.has(String(id))&&!protectedKeys.has(keyFor(collectionName,String(id))))store.delete(id);for(const item of items)if(!protectedKeys.has(keyFor(collectionName,item.id)))store.put(item);await transactionComplete(tx);if(accountId!==uid)return;if(collectionName==='memoryItems')memoryItems=items as MemoryItem[];else memoryReviews=items as MemoryReview[];renderAfterSync(view,render);
 }
 
 let accountSwitch = 0;
@@ -904,6 +1017,7 @@ async function switchAccount(uid: string|null, label = '') {
   favorites = new Set();
   dailyHomeShelf=[];
   personalDevotionalSettings={};
+  memoryMonthlySelection=null;
   lastChapter = undefined;
   lastBackupAt = '';
   backupReminderDismissed = false;
@@ -930,6 +1044,9 @@ async function switchAccount(uid: string|null, label = '') {
       if (settings !== undefined && settings && typeof settings === 'object' && !Array.isArray(settings))
         void replaceAccountSetting('personalDevotionalSettings', settings as Record<string,unknown>, uid);
     },
+    memoryItems: items => { if(items.every(isValidMemoryItem))void replaceAccountMemories('memoryItems',items as MemoryItem[],uid);else cloudError='云端背诵资料格式有误，未覆盖本机资料。'; },
+    memoryReviews: items => { if(items.every(isValidMemoryReview))void replaceAccountMemories('memoryReviews',items as MemoryReview[],uid);else cloudError='云端复习记录格式有误，未覆盖本机资料。'; },
+    memoryMonthlySelection: selection=>{if(selection&&typeof selection==='object'&&!Array.isArray(selection)){const value=selection as {month?:unknown;ids?:unknown};if(typeof value.month==='string'&&Array.isArray(value.ids)&&value.ids.every(id=>typeof id==='string'))void replaceAccountSetting('memoryMonthlySelection',value as Record<string,unknown>,uid);}else memoryMonthlySelection=null;},
   });
 }
 
@@ -950,15 +1067,18 @@ async function copyGuestData() {
   const guestPrayers = (await read<{items: Prayer[]}>('prayers'))?.items ?? [];
   const guestFavorites = (await read<{ids: string[]}>('favorites'))?.ids ?? [];
   const guestDailyHomeShelf = validDailyShelfKeys((await read<{keys:unknown}>('dailyHomeShelf'))?.keys);
+  const guestPreferences=normalizePersonalDevotionalSettings(await read<{[key:string]:unknown}>('personalDevotionalSettings'));
+  const guestMemoryItems=await result(guest.transaction('memoryItems').objectStore('memoryItems').getAll()) as MemoryItem[];
+  const guestMemoryReviews=await result(guest.transaction('memoryReviews').objectStore('memoryReviews').getAll()) as MemoryReview[];
+  const guestMonthlySelection=await read<{month:string;ids:string[]}>('memoryMonthlySelection');
   guest.close();
   if (generation !== accountSwitch) return;
-  const guestPreferences=normalizePersonalDevotionalSettings(await read<{[key:string]:unknown}>('personalDevotionalSettings'));
-  if (!sessions.length && !guestPrayers.length && !guestFavorites.length&&!guestDailyHomeShelf.length&&!Object.keys(guestPreferences).length) {
+  if (!sessions.length && !guestPrayers.length && !guestFavorites.length&&!guestDailyHomeShelf.length&&!guestMemoryItems.length&&!Object.keys(guestPreferences).length) {
     alert('此设备没有访客资料可导入。');
     return;
   }
-  if (!confirm(`将此设备的 ${sessions.length} 段笔记、${guestPrayers.length} 个祷告事项、${guestFavorites.length} 项收藏、${guestDailyHomeShelf.length} 个旧首页灵修时段，以及默认灵修资源与常用方法复制到当前账号？访客原件会保留在此设备。`)) return;
-  pendingImport = {sessions, prayers: guestPrayers, favorites: guestFavorites, dailyHomeShelf:guestDailyHomeShelf,personalDevotionalSettings:guestPreferences};
+  if (!confirm(`将此设备的 ${sessions.length} 段笔记、${guestPrayers.length} 个祷告事项、${guestMemoryItems.length} 段背诵经文与 ${guestMemoryReviews.length} 条复习记录、${guestFavorites.length} 项收藏、${guestDailyHomeShelf.length} 个旧首页灵修时段，以及默认灵修资源与常用方法复制到当前账号？访客原件会保留在此设备。`)) return;
+  pendingImport = {sessions, prayers: guestPrayers, favorites: guestFavorites, dailyHomeShelf:guestDailyHomeShelf,personalDevotionalSettings:guestPreferences,memoryItems:guestMemoryItems,memoryReviews:guestMemoryReviews,memoryMonthlySelection:guestMonthlySelection};
   await importBackup();
 }
 
@@ -984,7 +1104,7 @@ function backupModal() {
   return `<div class="scrim"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <button class="modal-close" data-action="close-modal" aria-label="关闭">×</button>
     <h2 id="modal-title">备份与恢复</h2>
-    <p>JSON 文件包含${accountId ? '当前账号在此设备上的' : '此设备上的访客'}灵修笔记、草稿（含所选经文）、祷告事项、收藏的方法、默认灵修资源及常用方法。可在这台或另一台设备上选择该文件来恢复。</p>
+    <p>JSON 文件包含${accountId ? '当前账号在此设备上的' : '此设备上的访客'}灵修笔记、草稿（含所选经文）、祷告事项、经文背诵清单与复习记录、收藏的方法、默认灵修资源及常用方法。可在这台或另一台设备上选择该文件来恢复。</p>
     <p>导出文件未经加密，请妥善保管。Markdown 适合阅读和留存。</p>
     <div class="backup-actions">
       <button class="dark-button" data-action="export-json">导出 JSON 备份</button>
@@ -995,7 +1115,7 @@ function backupModal() {
       <p>选取备份文件后会先显示预览，确认后写入当前设备的本地记录。</p>
     </div>
     ${pendingImport ? `<div class="import-preview"><b>导入预览</b>
-      <span>文件含 ${pendingImport.sessions.length} 段记录、${pendingImport.prayers.length} 个祷告事项、${pendingImport.favorites.length} 项收藏，以及默认灵修与常用方法设置。相同记录会跳过；同 ID、不同内容的记录会各自保留。</span>
+      <span>文件含 ${pendingImport.sessions.length} 段记录、${pendingImport.prayers.length} 个祷告事项、${pendingImport.memoryItems?.length??0} 段背诵经文及 ${pendingImport.memoryReviews?.length??0} 条复习记录、${pendingImport.favorites.length} 项收藏。相同记录会跳过。</span>
       <button class="dark-button" data-action="confirm-import">确认导入</button>
     </div>` : ''}
     <div class="storage-note">${storagePersistence === 'granted' ? '浏览器已标记此站点数据为持久存储。' : storagePersistence === 'not-granted' ? '浏览器未授予持久存储；定期导出 JSON 备份可避免本机数据清理后无法恢复。' : '此浏览器未提供持久存储状态；定期导出 JSON 备份可避免本机数据清理后无法恢复。'}${storageError ? `<p role="alert">${esc(storageError)}</p>` : ''}</div>
@@ -1082,10 +1202,12 @@ function isValidSession(value: unknown): value is Session {
     && Object.values(s.notes).every(note => typeof note === 'string')
     && Array.isArray(s.promptSnapshot) && s.promptSnapshot.every(isValidStep);
 }
+function isValidMemoryItem(value:unknown):value is MemoryItem{if(!value||typeof value!=='object')return false;const item=value as Partial<MemoryItem>;return typeof item.id==='string'&&typeof item.contentKey==='string'&&item.translationId==='cuvs'&&typeof item.reference==='string'&&isPassageRange(item.range)&&['pending','learning','reviewing','archived'].includes(item.state??'')&&Array.isArray(item.sources)&&Number.isInteger(item.stage)&&typeof item.createdAt==='string'&&typeof item.updatedAt==='string'&&item.schedulerVersion===1;}
+function isValidMemoryReview(value:unknown):value is MemoryReview{if(!value||typeof value!=='object')return false;const review=value as Partial<MemoryReview>;return typeof review.id==='string'&&typeof review.itemId==='string'&&typeof review.localDate==='string'&&typeof review.reviewedAt==='string'&&['scheduled','practice','monthly'].includes(review.kind??'')&&(review.grade===undefined||['again','hard','good'].includes(review.grade));}
 
 function exportJSON() {
   download(`jingshi-backup-${localDate(stamp())}.json`, JSON.stringify({
-    schemaVersion: 1, exportedAt: stamp(), sessions: journal, prayers, settings: {favorites: [...favorites],dailyHomeShelf:[...dailyHomeShelf],personalDevotionalSettings}
+    schemaVersion: 1, exportedAt: stamp(), sessions: journal, prayers, memoryItems, memoryReviews, settings: {favorites: [...favorites],dailyHomeShelf:[...dailyHomeShelf],personalDevotionalSettings,memoryMonthlySelection}
   }, null, 2), 'application/json');
 }
 
@@ -1125,7 +1247,7 @@ async function importBackup() {
   if (!pendingImport) return;
   const backup = pendingImport;
   const db = await dbPromise;
-  const tx = editTransaction(db, 'sessions', 'settings');
+  const tx = editTransaction(db, 'sessions', 'settings', 'memoryItems', 'memoryReviews');
   const completed = transactionComplete(tx);
   const store = tx.objectStore('sessions');
   const settings = tx.objectStore('settings');
@@ -1133,6 +1255,10 @@ async function importBackup() {
   const readSettings = settings.get('favorites');
   const readDailyShelf = settings.get('dailyHomeShelf');
   const readPersonalDevotionalSettings = settings.get('personalDevotionalSettings');
+  const readMemoryItems=tx.objectStore('memoryItems').getAll();
+  const readMemoryReviews=tx.objectStore('memoryReviews').getAll();
+  const readMonthlySelection=settings.get('memoryMonthlySelection');
+  const memoryIdMap=new Map<string,string>();
   const restoredFavorites = new Set(backup.favorites);
   readSessions.onsuccess = () => {
     const known = new Map<string, Set<string>>();
@@ -1182,6 +1308,22 @@ async function importBackup() {
       if(readPersonalDevotionalSettings.result===undefined)enqueue(tx,{collection:'settings',id:'personalDevotionalSettings',data:merged});
     }
     personalDevotionalSettings=merged;
+  };
+  readMemoryItems.onsuccess=()=>{
+    const known=readMemoryItems.result as MemoryItem[],keys=new Set(known.map(item=>item.contentKey)),ids=new Set(known.map(item=>item.id));
+    const byContent=new Map(known.map(item=>[item.contentKey,item]));
+    for(const incoming of backup.memoryItems??[]){const same=byContent.get(incoming.contentKey);if(same){memoryIdMap.set(incoming.id,same.id);const sources=[...same.sources];for(const source of incoming.sources)if(!sources.some(item=>item.id===source.id))sources.push(source);if(sources.length!==same.sources.length){const merged={...same,sources,updatedAt:stamp()};tx.objectStore('memoryItems').put(merged);enqueue(tx,{collection:'memoryItems',id:merged.id,data:merged as unknown as Record<string,unknown>});known[known.findIndex(item=>item.id===same.id)]=merged;byContent.set(merged.contentKey,merged);}continue;}const item=ids.has(incoming.id)?{...incoming,id:uid()}:incoming;memoryIdMap.set(incoming.id,item.id);tx.objectStore('memoryItems').put(item);enqueue(tx,{collection:'memoryItems',id:item.id,data:item as unknown as Record<string,unknown>});known.push(item);keys.add(item.contentKey);ids.add(item.id);byContent.set(item.contentKey,item);}
+    memoryItems=known;
+  };
+  readMemoryReviews.onsuccess=()=>{
+    const known=readMemoryReviews.result as MemoryReview[],ids=new Set(known.map(item=>item.id));
+    for(const incoming of backup.memoryReviews??[]){if(ids.has(incoming.id))continue;const mappedItemId=memoryIdMap.get(incoming.itemId)??incoming.itemId;if(!memoryItems.some(item=>item.id===mappedItemId))continue;const review={...incoming,itemId:mappedItemId};tx.objectStore('memoryReviews').put(review);enqueue(tx,{collection:'memoryReviews',id:review.id,data:review as unknown as Record<string,unknown>});known.push(review);ids.add(review.id);}
+    memoryReviews=known;
+  };
+  readMonthlySelection.onsuccess=()=>{
+    const current=readMonthlySelection.result as {month:string;ids:string[]}|undefined,selection=current??backup.memoryMonthlySelection;
+    if(selection&&(!current||!current.ids?.length)){settings.put({id:'memoryMonthlySelection',...selection});enqueue(tx,{collection:'settings',id:'memoryMonthlySelection',data:selection});}
+    memoryMonthlySelection=selection??null;
   };
   await completed;
   prayers = mergedPrayers;
@@ -1316,6 +1458,28 @@ app.addEventListener('submit', async event => {
 });
 
 async function handleClick(el: HTMLElement) {
+  if(el.dataset.memoryOpen){memorySelectedId=el.dataset.memoryOpen;memoryHistoryExpanded=false;navigate('memory-detail');return;}
+  if(el.dataset.memorySourceSession){openSession(el.dataset.memorySourceSession);return;}
+  if(el.dataset.memorySourceDaily){const [source,date]=el.dataset.memorySourceDaily.split(':');if(!dailySources.some(value=>value.id===decodeURIComponent(source)))return;devotionalDay=date||localCalendarDate(new Date());devotionalSlot='morning';navigate(`daily-${decodeURIComponent(source)}`);return;}
+  if(el.dataset.memoryDaily){const range=parseReference(el.dataset.memoryDaily);if(!rangeIsValid(range))return;const sourceId=view.startsWith('daily-')?view.slice(6):current?.devotionalOrigin?.sourceId,date=view.startsWith('daily-')?devotionalDay:current?.devotionalOrigin?.entryDate,normalized=range as MemoryRange,source:MemorySource={id:uid(),kind:'daily',resourceId:sourceId,date,range:normalized,addedAt:stamp()};openMemoryVerseSelection(normalized,source);return;}
+  if(el.dataset.memorySelectionAll!==undefined){const length=memorySelection?passagePointsInRange(memorySelection.range).length:0;memorySelectedVerses=new Set(Array.from({length},(_,index)=>index));render();return;}
+  if(el.dataset.memorySelectionClear!==undefined){memorySelectedVerses.clear();render();return;}
+  if(el.dataset.action==='memory-selection-close'){memorySelection=null;memorySelectedVerses.clear();render();return;}
+  if(el.dataset.action==='memory-selection-confirm'){await commitMemoryVerseSelection();return;}
+  if(el.hasAttribute('data-memory-pending-toggle')){memoryPendingExpanded=!memoryPendingExpanded;render();return;}
+  if(el.dataset.memoryArchiveFilter){memoryArchiveFilter=el.dataset.memoryArchiveFilter as typeof memoryArchiveFilter;memoryFilterText='';render();return;}
+  if(el.hasAttribute('data-memory-history-toggle')){memoryHistoryExpanded=!memoryHistoryExpanded;render();return;}
+  if(el.dataset.memoryMode){memoryMode=el.dataset.memoryMode as typeof memoryMode;render();return;}
+  if(el.hasAttribute('data-memory-show')){memoryMode='read';render();return;}
+  if(el.dataset.memoryPractice){const item=memoryItems.find(value=>value.id===el.dataset.memoryPractice);if(item){memoryQueue=[item.id];memoryQueueIndex=0;const isDue=dueMemories(memoryItems,localDate(stamp())).some(value=>value.id===item.id);memoryPracticeKind=isDue?'scheduled':'practice';memoryMode=isDue?'recall':'read';navigate('memory-practice');}return;}
+  if(el.dataset.memoryStart){const item=memoryItems.find(value=>value.id===el.dataset.memoryStart);if(item){try{const started=item.state==='pending'?startMemory(item,localDate(stamp()),activeMemoryCount(memoryItems),stamp(),uid()):reactivateMemory(item,localDate(stamp()),activeMemoryCount(memoryItems),stamp(),uid());await saveMemoryItem(started);memoryQueue=[item.id];memoryQueueIndex=0;memoryPracticeKind='scheduled';memoryMode='read';navigate('memory-practice');}catch{alert('当前已有 5 段活跃经文。请先归档一段经文，再开始新的经文。');}}return;}
+  if(el.dataset.memoryStartPending){const item=memoryItems.find(value=>value.id===el.dataset.memoryStartPending);if(item){el.dataset.memoryStart=item.id;await handleClick(el);}return;}
+  if(el.hasAttribute('data-memory-start-queue')){memoryQueue=dueMemories(memoryItems,localDate(stamp())).map(item=>item.id);memoryQueueIndex=0;memoryPracticeKind='scheduled';memoryMode='recall';if(memoryQueue.length)navigate('memory-practice');return;}
+  if(el.hasAttribute('data-memory-monthly-start')){const month=localDate(stamp()).slice(0,7),mastered=memoryItems.filter(item=>item.state==='archived'&&item.archiveReason?.startsWith('mastered')).sort((a,b)=>{const ad=memoryReviews.filter(r=>r.itemId===a.id&&r.kind==='monthly').at(-1)?.reviewedAt??a.createdAt;const bd=memoryReviews.filter(r=>r.itemId===b.id&&r.kind==='monthly').at(-1)?.reviewedAt??b.createdAt;return ad.localeCompare(bd);});let ids=memoryMonthlySelection?.month===month?memoryMonthlySelection.ids.filter(id=>mastered.some(item=>item.id===id)):[];if(!ids.length){ids=mastered.slice(0,3).map(item=>item.id);if(ids.length)await saveMemoryMonthlySelection({month,ids});}memoryQueue=ids;memoryQueueIndex=0;memoryPracticeKind='monthly';memoryMode='read';if(memoryQueue.length)navigate('memory-practice');else alert('目前还没有已掌握的经文可供每月重温。');return;}
+  if(el.dataset.memoryGrade){const item=memoryItems.find(value=>value.id===memoryQueue[memoryQueueIndex]);if(!item)return;try{const result=gradeMemory(item,el.dataset.memoryGrade as Grade,localDate(stamp()),stamp(),`${item.id}:${item.cycleId}:${localDate(stamp())}`);await saveMemoryItem(result.item,result.review);memoryQueueIndex++;if(memoryQueueIndex>=memoryQueue.length)navigate('memory');else render();}catch(error){if(error instanceof Error&&error.message==='already-reviewed-today')alert('这段经文今天已经完成过正式复习。');else alert('这段经文尚未到复习时间。');}return;}
+  if(el.hasAttribute('data-memory-next')){const item=memoryItems.find(value=>value.id===memoryQueue[memoryQueueIndex]);if(item){const day=localDate(stamp()),review:MemoryReview={id:memoryPracticeKind==='monthly'?`monthly:${day.slice(0,7)}:${item.id}`:uid(),itemId:item.id,cycleId:item.cycleId,localDate:day,reviewedAt:stamp(),kind:memoryPracticeKind==='monthly'?'monthly':'practice'};if(memoryPracticeKind==='practice')await saveMemoryItem({...item,lastPracticeDate:review.localDate,updatedAt:review.reviewedAt},review);else if(!memoryReviews.some(value=>value.id===review.id)){memoryReviews.push(review);const db=await dbPromise,tx=editTransaction(db,'memoryReviews');tx.objectStore('memoryReviews').put(review);enqueue(tx,{collection:'memoryReviews',id:review.id,data:review as unknown as Record<string,unknown>});await transactionComplete(tx);syncSoon();}}memoryQueueIndex++;if(memoryQueueIndex>=memoryQueue.length)navigate('memory');else render();return;}
+  if(el.dataset.memoryArchiveItem||el.dataset.memoryMaster||el.dataset.memoryReactivate||el.dataset.memoryDelete||el.dataset.memoryRestart){const id=el.dataset.memoryArchiveItem||el.dataset.memoryMaster||el.dataset.memoryReactivate||el.dataset.memoryDelete||el.dataset.memoryRestart;if(!id)return;const item=memoryItems.find(value=>value.id===id);if(!item)return;if(el.dataset.memoryDelete){if(!confirm('删除此经文及其复习历史？此操作无法撤销。'))return;const db=await dbPromise,tx=editTransaction(db,'memoryItems','memoryReviews');tx.objectStore('memoryItems').delete(id);enqueue(tx,{collection:'memoryItems',id,data:null});for(const review of memoryReviews.filter(value=>value.itemId===id)){tx.objectStore('memoryReviews').delete(review.id);enqueue(tx,{collection:'memoryReviews',id:review.id,data:null});}await transactionComplete(tx);memoryItems=memoryItems.filter(value=>value.id!==id);memoryReviews=memoryReviews.filter(value=>value.itemId!==id);syncSoon();navigate('memory');return;}if(el.dataset.memoryArchiveItem)await saveMemoryItem(archiveMemory(item,'paused_manual',stamp()));else if(el.dataset.memoryMaster)await saveMemoryItem(archiveMemory(item,'mastered_manual',stamp()));else{const activeCount=el.dataset.memoryRestart?Math.max(0,activeMemoryCount(memoryItems)-1):activeMemoryCount(memoryItems);const next=reactivateMemory(item,localDate(stamp()),activeCount,stamp(),uid());await saveMemoryItem(next);}render();return;}
+  if(el.dataset.action==='memory-exit'||el.hasAttribute('data-memory-exit')){navigate('memory');return;}
   const {prayerMark, prayerArchive, prayerDelete} = el.dataset;
   if (prayerMark || prayerArchive || prayerDelete) {
     if (prayerDelete && !confirm('永久删除此事项和它的祷告记录？')) return;
@@ -1487,6 +1651,17 @@ async function handleClick(el: HTMLElement) {
     render();
   }
   switch (action) {
+    case 'memory-add-from-session': {
+      if(!current?.passageRange||!rangeIsValid(current.passageRange))break;
+      const range=structuredClone(current.passageRange) as MemoryRange,source:MemorySource={id:uid(),kind:'session',sessionId:current.id,range,addedAt:stamp()};openMemoryVerseSelection(range,source);break;
+    }
+    case 'memory-add': memoryRange=undefined; navigate('memory-add'); break;
+    case 'memory-confirm-add': {
+      if(!rangeIsValid(memoryRange))break;
+      const reference=formatReference(memoryRange),contentKey=memoryContentKey(memoryRange as MemoryRange,'cuvs',bibleBooks.map(book=>book.name)),now=stamp(),existing=memoryItems.find(item=>item.contentKey===contentKey);
+      if(existing){if(existing.state==='archived'&&confirm('这段经文已在归档中。要重新加入背诵吗？')){try{await saveMemoryItem(reactivateMemory(existing,localDate(now),activeMemoryCount(memoryItems),now,uid()));}catch{alert('当前已有 5 段活跃经文。请先归档一段经文。');break;}}else if(!existing.sources.some(source=>source.kind==='manual')){await saveMemoryItem({...existing,sources:[...existing.sources,{id:uid(),kind:'manual',range:structuredClone(memoryRange),addedAt:now}],updatedAt:now});}navigate('memory');break;}
+      const item:MemoryItem={id:uid(),contentKey,translationId:'cuvs',range:structuredClone(memoryRange) as MemoryRange,reference,state:'pending',sources:[{id:uid(),kind:'manual',range:structuredClone(memoryRange),addedAt:now}],stage:0,createdAt:now,updatedAt:now,schedulerVersion:1};await saveMemoryItem(item);navigate('memory');break;
+    }
     case 'settings': navigate('settings'); break;
     case 'login': await cloud?.login(); break;
     case 'logout': if (confirm('退出登录后，此设备将显示访客资料。账号资料仍保存在云端。')) await cloud?.logout(); break;
@@ -1650,8 +1825,9 @@ app.addEventListener('toggle', async event => {
 }, true);
 
 function changeRange(field: string, value: string) {
-  if (!current&&view!=='scripture-practice') return;
-  const range = {...(current ? current.passageRange : scripturePreparation.range)};
+  if (!current&&view!=='scripture-practice'&&view!=='memory-add') return;
+  const base=current?current.passageRange:view==='memory-add'?memoryRange:scripturePreparation.range;
+  const range = structuredClone(base??{});
   const [side, key] = field.split('-') as ['start'|'end', 'book'|'chapter'|'verse'];
   if (!value) delete range[side];
   else {
@@ -1663,6 +1839,7 @@ function changeRange(field: string, value: string) {
     const otherSide = side === 'start' ? 'end' : 'start';
     if (!range[otherSide]) range[otherSide] = {...point};
   }
+  if(range.start&&range.end&&comparePoints(range.end,range.start)<0)range.end={...range.start};
   const nextRange=range.start||range.end?range:undefined;
   if(current){
     current.passageRange=nextRange;
@@ -1670,6 +1847,8 @@ function changeRange(field: string, value: string) {
     current.passageText=passageText(range);
     current.scriptureOriginChoice='custom';
     sessionDirty=true;
+  }else if(view==='memory-add'){
+    memoryRange=nextRange;
   }else{
     scripturePreparation.range=nextRange;
     const methods=nextRange&&rangeIsValid(nextRange)?methodsForScriptureRange(nextRange):[];
@@ -1679,6 +1858,8 @@ function changeRange(field: string, value: string) {
 
 app.addEventListener('change', async event => {
   const target = event.target as HTMLInputElement | HTMLSelectElement;
+  if(target instanceof HTMLInputElement&&target.dataset.memoryVerse!==undefined){const index=Number(target.dataset.memoryVerse);if(target.checked)memorySelectedVerses.add(index);else memorySelectedVerses.delete(index);const button=app.querySelector<HTMLButtonElement>('[data-action="memory-selection-confirm"]');if(button)button.disabled=memorySelectedVerses.size===0;return;}
+  if(target.matches('[data-memory-filter]')){memoryFilterText=(target as HTMLInputElement).value.trim();render();app.querySelector<HTMLInputElement>('[data-memory-filter]')?.focus({preventScroll:true});return;}
   if(target.matches('[data-daily-method]')){const button=app.querySelector<HTMLButtonElement>('.daily-method-start');if(button)button.disabled=!target.value;return;}
   if(target.matches('[data-scripture-method]')){scripturePreparation.methodKey=target.value;render();return;}
   if (target instanceof HTMLInputElement && target.name==='scripture-origin' && current && chosenProfile) {
@@ -1738,7 +1919,7 @@ app.addEventListener('change', async event => {
     return;
   }
   const {range, filter} = target.dataset;
-  if (range && (current||view==='scripture-practice')) {
+  if (range && (current||view==='scripture-practice'||view==='memory-add')) {
     changeRange(range, target.value);
     render();
     if(current)await persist();
@@ -1764,7 +1945,11 @@ app.addEventListener('change', async event => {
     if(restoredPersonalDevotionalSettings!==undefined&&(!restoredPersonalDevotionalSettings||typeof restoredPersonalDevotionalSettings!=='object'||Array.isArray(restoredPersonalDevotionalSettings)))throw new Error('Invalid devotional preference settings');
     const importedPrayers = raw.prayers === undefined ? [] : raw.prayers;
     if (!Array.isArray(importedPrayers) || !importedPrayers.every(isPrayer)) throw new Error('Invalid prayer records');
-    pendingImport = {sessions: raw.sessions, favorites: restored, prayers: importedPrayers,dailyHomeShelf:validDailyShelfKeys(restoredDailyShelf),personalDevotionalSettings:restoredPersonalDevotionalSettings===undefined?undefined:normalizePersonalDevotionalSettings(restoredPersonalDevotionalSettings)};
+    const importedMemoryItems=raw.memoryItems===undefined?[]:raw.memoryItems, importedMemoryReviews=raw.memoryReviews===undefined?[]:raw.memoryReviews;
+    if(!Array.isArray(importedMemoryItems)||!importedMemoryItems.every(isValidMemoryItem)||!Array.isArray(importedMemoryReviews)||!importedMemoryReviews.every(isValidMemoryReview))throw new Error('Invalid memory records');
+    const monthly=raw.settings?.memoryMonthlySelection;
+    if(monthly!==undefined&&(!monthly||typeof monthly.month!=='string'||!Array.isArray(monthly.ids)||!monthly.ids.every((id:unknown)=>typeof id==='string')))throw new Error('Invalid monthly selection');
+    pendingImport = {sessions: raw.sessions, favorites: restored, prayers: importedPrayers,dailyHomeShelf:validDailyShelfKeys(restoredDailyShelf),personalDevotionalSettings:restoredPersonalDevotionalSettings===undefined?undefined:normalizePersonalDevotionalSettings(restoredPersonalDevotionalSettings),memoryItems:importedMemoryItems,memoryReviews:importedMemoryReviews,memoryMonthlySelection:monthly};
     if (backupOpen) render();
   } catch {
     if (backupOpen) render();
