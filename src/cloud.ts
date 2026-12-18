@@ -13,6 +13,7 @@ export const cloudConfigured = Object.values(config).every(value => typeof value
 
 export type RemoteSession = {id: string; [key: string]: unknown};
 export type RemotePrayer = {id: string; [key: string]: unknown};
+export type RemoteMemory = {id: string; [key: string]: unknown};
 
 export function createCloud(onUser: (user: User | null) => void, onError: (error: string) => void) {
   if (!cloudConfigured) return null;
@@ -52,6 +53,9 @@ export function createCloud(onUser: (user: User | null) => void, onError: (error
       favorites: (ids: string[]) => void;
       dailyHomeShelf: (keys: string[] | undefined) => void;
       personalDevotionalSettings: (settings: unknown | undefined) => void;
+      memoryItems: (items: RemoteMemory[]) => void;
+      memoryReviews: (items: RemoteMemory[]) => void;
+      memoryMonthlySelection: (selection: unknown | undefined) => void;
     }): Unsubscribe {
       const stops = [
         onSnapshot(collection(own(uid), 'sessions'), {includeMetadataChanges: true}, snapshot => {
@@ -74,6 +78,15 @@ export function createCloud(onUser: (user: User | null) => void, onError: (error
           if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites)
             handlers.personalDevotionalSettings(snapshot.exists() ? snapshot.data() : undefined);
         }, report),
+        onSnapshot(collection(own(uid), 'memoryItems'), {includeMetadataChanges: true}, snapshot => {
+          if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites) handlers.memoryItems(snapshot.docs.map(item => item.data() as RemoteMemory));
+        }, report),
+        onSnapshot(collection(own(uid), 'memoryReviews'), {includeMetadataChanges: true}, snapshot => {
+          if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites) handlers.memoryReviews(snapshot.docs.map(item => item.data() as RemoteMemory));
+        }, report),
+        onSnapshot(doc(collection(own(uid), 'settings'), 'memoryMonthlySelection'), {includeMetadataChanges:true}, snapshot=>{
+          if(!snapshot.metadata.fromCache&&!snapshot.metadata.hasPendingWrites)handlers.memoryMonthlySelection(snapshot.exists()?snapshot.data():undefined);
+        },report),
       ];
       return () => stops.forEach(stop => stop());
     },

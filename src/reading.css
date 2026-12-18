@@ -1,5 +1,5 @@
 /* Shared reading scale for desktop and compact layouts. */
-:root { --caption: .8125rem; --ui: .9375rem; --body: 1rem; }
+:root { --caption: .8125rem; --ui: .9375rem; --body: 1rem; --memory-surface:#fff; }
 .brand { background: none; border: 0; padding: 0; text-align: left; font-size: 1.4rem; }
 .brand small, .eyebrow, .profile-body .eyebrow, .privacy small, .page-head .eyebrow,
 .start-text small, .recent-row small, .section-label > span, .resource-meta,
@@ -511,7 +511,7 @@ html.large-text .scripture-quote{font-size:1.3rem}
 @media(max-width:600px){html.large-text .chapter-content{font-size:1.18rem}}
 
 /* Night mode: warm dark plum, keeps the accent readable. */
-:root[data-theme="dark"]{--accent:#c3b1d4;--ink:#e9e2ec;--muted:#a89fae;--gold:#c2a86b;--line:#3a3340;--accent-wash:#2e2836;background:#211c26;color:var(--ink)}
+:root[data-theme="dark"]{--accent:#c3b1d4;--ink:#e9e2ec;--muted:#a89fae;--gold:#c2a86b;--line:#3a3340;--accent-wash:#2e2836;--memory-surface:#2a2431;background:#211c26;color:var(--ink)}
 [data-theme="dark"] body,[data-theme="dark"] .rail{background:#211c26}
 [data-theme="dark"] .home-start,[data-theme="dark"] .calendar-panel,[data-theme="dark"] .method-card,[data-theme="dark"] .journal-item,[data-theme="dark"] .settings-page,[data-theme="dark"] .modal,[data-theme="dark"] .method-how,[data-theme="dark"] .filter-drawer,[data-theme="dark"] .prayer-manager-intro,[data-theme="dark"] .backup-nudge,[data-theme="dark"] .resource-feature{background:#2a2431}
 [data-theme="dark"] .home-reading-link,[data-theme="dark"] .routine-entry,[data-theme="dark"] .suggestions button{background:#2e2836}

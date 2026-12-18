@@ -9,7 +9,31 @@ service cloud.firestore {
     }
     match /users/{uid}/settings/{settingId} {
       allow read, write: if request.auth != null && request.auth.uid == uid
-        && settingId in ['prayers', 'favorites', 'dailyHomeShelf', 'personalDevotionalSettings'];
+        && settingId in ['prayers', 'favorites', 'dailyHomeShelf', 'personalDevotionalSettings', 'memoryMonthlySelection'];
+    }
+    match /users/{uid}/memoryItems/{itemId} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.id == itemId
+        && request.resource.data.translationId == 'cuvs'
+        && request.resource.data.state in ['pending', 'learning', 'reviewing', 'archived']
+        && (!request.resource.data.keys().hasAny(['archiveReason']) || request.resource.data.archiveReason in ['mastered_auto', 'mastered_manual', 'paused_manual', 'inactive_timeout', 'cycle_timeout'])
+        && request.resource.data.contentKey is string
+        && request.resource.data.reference is string
+        && request.resource.data.range is map
+        && request.resource.data.sources is list
+        && request.resource.data.stage is int
+        && request.resource.data.stage >= 0 && request.resource.data.stage <= 5
+        && request.resource.data.schedulerVersion == 1;
+    }
+    match /users/{uid}/memoryReviews/{reviewId} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.id == reviewId
+        && request.resource.data.itemId is string
+        && request.resource.data.localDate is string
+        && request.resource.data.kind in ['scheduled', 'practice', 'monthly']
+        && (!request.resource.data.keys().hasAny(['grade']) || request.resource.data.grade in ['again', 'hard', 'good']);
     }
   }
 }
