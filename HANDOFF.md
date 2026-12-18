@@ -1,8 +1,9 @@
 # Latest handoff — 2026-12-18 · 经文背诵更新合并与发布
 
 - 完成本轮经文背诵 UI 对齐与导航修正，覆盖今日任务、待背诵、复习计划、归档与首页快捷入口；没有修改调度算法、数据模型或同步行为。
-- Node 26.13.1 arm64 下 `npm test` 70/70、`npm run build`、`git diff --check` 通过。构建仍提示主 JS chunk 约 1.22 MB，超过 Vite 500 kB 提醒阈值。
-- 用户已要求合并到 main、推送并部署。后续记录提交、推送与部署结果。
+- 合并提交 `63ee63e` 已推送至 `origin/main`。Node 26.13.1 arm64 下 `npm test` 70/70、`npm run build`、`git diff --check` 通过。构建仍提示主 JS chunk 约 1.22 MB，超过 Vite 500 kB 提醒阈值。
+- Firebase Hosting 项目 `devotional-517204` 已发布 24 个 `dist/` 静态文件至 https://devotional-517204.web.app/。线上首页返回 HTTP 200，Service Worker 标记为 `git-63ee63e-f3eee558b000`。未部署 Firestore 规则或用户数据。
+- 工作区仍有 `.firebase/`、设计图、生成图和 `sync-check/` 未跟踪文件，均未纳入提交或发布。未检查 iOS 安装态。
 
 # Latest handoff — 2026-12-18 · 首页背诵状态文字右对齐
 
