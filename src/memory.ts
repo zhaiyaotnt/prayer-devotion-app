@@ -11,6 +11,11 @@ export type MemoryItem = {
   createdAt:string;updatedAt:string;schedulerVersion:1;
 };
 export type MemoryReview = {id:string;itemId:string;cycleId?:string;localDate:string;reviewedAt:string;kind:'scheduled'|'practice'|'monthly';grade?:Grade};
+export type MemoryPracticeKind='scheduled'|'practice'|'monthly';
+export type MemoryDailyState='due'|'completed'|'upcoming'|'none';
+export type MemoryPrimaryAction={kind:'start'|'review'|'practice'|'reactivate'|'queue';label:string;disabled?:boolean;reason?:string};
+export type MemoryManagementAction={kind:'pause'|'master'|'delete'|'reactivate';label:string};
+export type MemoryPresentationContext={today:string;activeCount:number;practiceKind?:MemoryPracticeKind};
 export const MEMORY_CONFIG={activeLimit:5,intervalDays:[1,2,4,7,14],inactivityDays:30,maxCycleDays:60,monthlyReviewCount:3,schedulerVersion:1} as const;
 const dayMs=86400000;
 export function addCalendarDays(date:string,days:number){const [y,m,d]=date.split('-').map(Number);const value=new Date(Date.UTC(y,m-1,d+days));return `${value.getUTCFullYear()}-${String(value.getUTCMonth()+1).padStart(2,'0')}-${String(value.getUTCDate()).padStart(2,'0')}`;}
@@ -19,6 +24,49 @@ export function memoryContentKey(range:MemoryRange,translationId='cuvs',bookIds?
 export function contiguousIndexGroups(indices:number[]){const ordered=[...new Set(indices.filter(index=>Number.isInteger(index)&&index>=0))].sort((a,b)=>a-b),groups:{start:number;end:number}[]=[];for(const index of ordered){const last=groups.at(-1);if(last&&index===last.end+1)last.end=index;else groups.push({start:index,end:index});}return groups;}
 export function dueMemories(items:MemoryItem[],today:string){return items.filter(item=>(item.state==='learning'||item.state==='reviewing')&&!!item.nextReviewDate&&item.nextReviewDate<=today).sort((a,b)=>(a.nextReviewDate??'').localeCompare(b.nextReviewDate??'')||a.createdAt.localeCompare(b.createdAt)||a.id.localeCompare(b.id));}
 export function activeMemoryCount(items:MemoryItem[]){return items.filter(item=>item.state==='learning'||item.state==='reviewing').length;}
+export function memoryPresentation(item:MemoryItem,context:MemoryPresentationContext){
+  const mastered=item.state==='archived'&&(item.archiveReason==='mastered_auto'||item.archiveReason==='mastered_manual');
+  const active=item.state==='learning'||item.state==='reviewing';
+  const due=active&&!!item.nextReviewDate&&item.nextReviewDate<=context.today;
+  const stateLabel=item.state==='pending'?'待背诵':active?'背诵中':mastered?'已掌握':'暂不背诵';
+  let primaryAction:MemoryPrimaryAction;
+  if(item.state==='pending')primaryAction={kind:'start',label:'开始背诵',disabled:context.activeCount>=MEMORY_CONFIG.activeLimit,reason:context.activeCount>=MEMORY_CONFIG.activeLimit?'活跃名额已满，请先暂不背诵一段经文。':undefined};
+  else if(active)primaryAction=due?{kind:'review',label:'复习'}:{kind:'practice',label:'自由练习'};
+  else if(mastered)primaryAction={kind:'practice',label:'重温'};
+  else primaryAction=context.activeCount>=MEMORY_CONFIG.activeLimit?{kind:'queue',label:'加入待背诵'}:{kind:'reactivate',label:'重新背诵'};
+  const managementActions:MemoryManagementAction[]=[];
+  if(item.state==='pending'||active)managementActions.push({kind:'pause',label:'暂不背诵'});
+  if(item.state==='pending'||active)managementActions.push({kind:'master',label:'标记为已掌握'});
+  if(item.state==='archived'&&mastered)managementActions.push({kind:'reactivate',label:context.activeCount>=MEMORY_CONFIG.activeLimit?'加入待背诵':'重新背诵'});
+  if(item.state==='archived'&&!mastered)managementActions.push({kind:'master',label:'标记为已掌握'});
+  managementActions.push({kind:'delete',label:'删除'});
+  const nextReviewLabel=item.nextReviewDate?relativeMemoryDate(context.today,item.nextReviewDate):'';
+  const practiceHeading=context.practiceKind==='scheduled'?'今日复习':context.practiceKind==='monthly'?'每月重温':'自由练习';
+  return {stateLabel,primaryAction,managementActions,nextReviewLabel,practiceHeading,isDue:due,isMastered:mastered};
+}
+function relativeMemoryDate(today:string,date:string){const offset=daysBetween(today,date);return offset<0?`逾期 ${Math.abs(offset)} 天`:offset===0?'今日复习':offset===1?'明日复习':`${offset} 天后复习`;}
+export function scheduledReviewCompletedToday(reviews:MemoryReview[],itemId:string,today:string){return reviews.some(review=>review.kind==='scheduled'&&review.itemId===itemId&&review.localDate===today);}
+export function scheduledCompletionsToday(items:MemoryItem[],reviews:MemoryReview[],today:string){
+  const eligible=new Map(items.filter(item=>item.state==='learning'||item.state==='reviewing'||item.state==='archived'&&(item.archiveReason==='mastered_auto'||item.archiveReason==='mastered_manual')).map(item=>[item.id,item]));
+  const latest=new Map<string,MemoryReview>();
+  for(const review of reviews){if(review.kind!=='scheduled'||review.localDate!==today||!eligible.has(review.itemId))continue;const previous=latest.get(review.itemId);if(!previous||review.reviewedAt>previous.reviewedAt)latest.set(review.itemId,review);}
+  return [...latest.values()].map(review=>({item:eligible.get(review.itemId)!,review}));
+}
+export function memoryDailyPresentation(item:MemoryItem,reviews:MemoryReview[],today:string){
+  const active=item.state==='learning'||item.state==='reviewing';
+  const masteredArchive=item.state==='archived'&&(item.archiveReason==='mastered_auto'||item.archiveReason==='mastered_manual');
+  const completed=(active||masteredArchive)&&scheduledReviewCompletedToday(reviews,item.id,today);
+  const due=active&&!!item.nextReviewDate&&item.nextReviewDate<=today;
+  const state:MemoryDailyState=completed?'completed':due?'due':active&&item.nextReviewDate?'upcoming':'none';
+  return {state,label:state==='completed'?'今日已完成':state==='due'?'今日待复习':'',nextReviewLabel:item.nextReviewDate&&(!due||completed)?relativeMemoryDate(today,item.nextReviewDate):''};
+}
+export function scheduledTaskStatus(reviews:MemoryReview[],today:string,dueItems:MemoryItem[],items:MemoryItem[]){
+  const eligibleIds=new Set(items.filter(item=>item.state==='learning'||item.state==='reviewing'||item.state==='archived'&&(item.archiveReason==='mastered_auto'||item.archiveReason==='mastered_manual')).map(item=>item.id));
+  const completedIds=new Set(reviews.filter(review=>review.kind==='scheduled'&&review.localDate===today&&eligibleIds.has(review.itemId)).map(review=>review.itemId));
+  const completedCount=completedIds.size,dueCount=dueItems.filter(item=>!completedIds.has(item.id)).length;
+  return {dueCount,completedCount,state:dueCount?'pending':completedCount?'complete':'empty' as 'pending'|'complete'|'empty'};
+}
+export function monthlyReviewIsComplete(selectedIds:string[],reviews:MemoryReview[],month:string){return selectedIds.length>0&&selectedIds.every(id=>reviews.some(review=>review.kind==='monthly'&&review.itemId===id&&review.localDate.startsWith(month)));}
 export function startMemory(item:MemoryItem,today:string,activeCount:number,now:string,id:string):MemoryItem{
   if(item.state==='pending'&&activeCount>=MEMORY_CONFIG.activeLimit)throw new Error('active-limit');
   return {...item,state:'learning',stage:0,cycleId:id,cycleStartedDate:today,nextReviewDate:today,lastScheduledReviewDate:undefined,lastPracticeDate:undefined,archivedAt:undefined,archiveReason:undefined,updatedAt:now};
